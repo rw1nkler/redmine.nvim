@@ -1,3 +1,4 @@
+local config = require("redmine.config")
 local format = require("redmine.ui.format")
 
 describe("redmine.ui.format", function()
@@ -19,5 +20,49 @@ describe("redmine.ui.format", function()
     assert.truthy(line:match("Fix bug"))
     assert.truthy(line:match("New"))
     assert.truthy(line:match("10%%"))
+  end)
+
+  it("respects config.issue_columns: shows only configured fields, in order", function()
+    local explicit = config.explicit
+    config.explicit = vim.tbl_extend("force", explicit, { issue_columns = { "id", "assignee" } })
+
+    local line = format.issue_line({
+      id = 7,
+      subject = "Should not appear",
+      status = { name = "Should not appear either" },
+      assigned_to = { name = "Alice" },
+    })
+    assert.truthy(line:match("#7"))
+    assert.truthy(line:match("Alice"))
+    assert.is_nil(line:match("Should not appear"))
+
+    config.explicit = explicit
+  end)
+
+  it("warns once and skips unknown issue_columns entries", function()
+    local explicit = config.explicit
+    config.explicit = vim.tbl_extend("force", explicit, { issue_columns = { "id", "not_a_real_column" } })
+
+    local notified = {}
+    local orig_notify = vim.notify
+    vim.notify = function(msg, level)
+      table.insert(notified, { msg = msg, level = level })
+    end
+
+    format.issue_line({ id = 1, subject = "x" })
+    format.issue_line({ id = 2, subject = "y" })
+
+    vim.notify = orig_notify
+    config.explicit = explicit
+
+    assert.equals(1, #notified) -- warned once, not per call
+    assert.truthy(notified[1].msg:match("unknown issue_columns"))
+  end)
+
+  it("exposes the full set of available columns", function()
+    local cols = format.available_columns()
+    assert.truthy(vim.tbl_contains(cols, "assignee"))
+    assert.truthy(vim.tbl_contains(cols, "updated"))
+    assert.truthy(vim.tbl_contains(cols, "category"))
   end)
 end)

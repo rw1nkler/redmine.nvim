@@ -42,6 +42,13 @@ require("redmine").setup({
   updated_indicator_fallback = "!", -- used when emoji rendering is unavailable
   draft_indicator = "[draft]",
   picker = "auto",          -- "auto" | "telescope" | "native"
+
+  -- Columns shown for each issue in pickers, in order. Pick any subset of:
+  --   id, subject, status, tracker, priority, category, project, assignee,
+  --   author, progress, created, created_date, updated, updated_date,
+  --   due_date, start_date
+  -- An unknown name is skipped with a one-time warning rather than erroring.
+  issue_columns = { "id", "subject", "status", "assignee", "progress", "updated" },
 })
 ```
 

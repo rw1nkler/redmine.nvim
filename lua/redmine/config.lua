@@ -11,6 +11,12 @@ local defaults = {
   updated_indicator_fallback = "!",
   draft_indicator = "[draft]",
   picker = "auto", -- "auto" | "telescope" | "native"
+
+  -- Columns shown for each issue in pickers, in order. Any of:
+  -- id, subject, status, tracker, priority, category, project, assignee,
+  -- author, progress, created, created_date, updated, updated_date,
+  -- due_date, start_date. See lua/redmine/ui/format.lua M.COLUMNS.
+  issue_columns = { "id", "subject", "status", "assignee", "progress", "updated" },
 }
 
 M.explicit = {}

@@ -15,13 +15,82 @@ function M.updated_marker()
   return cfg.updated_indicator_fallback
 end
 
---- One-line summary of an issue for pickers and lists.
+local function named(field)
+  return function(issue)
+    local v = issue[field]
+    return v and v.name or ""
+  end
+end
+
+local function date_only(field)
+  return function(issue)
+    local v = issue[field]
+    return v and v:sub(1, 10) or ""
+  end
+end
+
+local function datetime(field)
+  return function(issue)
+    local v = issue[field]
+    return v and (v:sub(1, 10) .. " " .. v:sub(12, 16)) or ""
+  end
+end
+
+--- Every field the picker line can show, keyed by the name used in
+--- config.issue_columns. `width` is the column's minimum display width;
+--- `get(issue)` returns its text.
+M.COLUMNS = {
+  id = { width = 7, get = function(issue) return "#" .. tostring(issue.id) end },
+  subject = { width = 50, get = function(issue) return (issue.subject or ""):sub(1, 50) end },
+  status = { width = 14, get = named("status") },
+  tracker = { width = 10, get = named("tracker") },
+  priority = { width = 10, get = named("priority") },
+  category = { width = 16, get = named("category") },
+  project = { width = 22, get = named("project") },
+  assignee = { width = 16, get = function(issue) return issue.assigned_to and issue.assigned_to.name or "(none)" end },
+  author = { width = 16, get = named("author") },
+  progress = { width = 6, get = function(issue) return issue.done_ratio and (issue.done_ratio .. "%") or "" end },
+  created = { width = 17, get = datetime("created_on") },
+  created_date = { width = 11, get = date_only("created_on") },
+  updated = { width = 17, get = datetime("updated_on") },
+  updated_date = { width = 11, get = date_only("updated_on") },
+  due_date = { width = 11, get = date_only("due_date") },
+  start_date = { width = 11, get = date_only("start_date") },
+}
+
+--- Names of every field usable in config.issue_columns, for discoverability
+--- (e.g. printed by an error when an unknown column name is configured).
+function M.available_columns()
+  local names = vim.tbl_keys(M.COLUMNS)
+  table.sort(names)
+  return names
+end
+
+local warned_unknown_columns = {}
+
+--- One-line summary of an issue for pickers and lists. Columns and their
+--- order come from config.issue_columns; unknown names are skipped with a
+--- one-time warning rather than erroring.
 --- opts.updated: mark with the "updated" indicator (watched issues view).
 function M.issue_line(issue, opts)
   opts = opts or {}
-  local status = issue.status and issue.status.name or "?"
-  local progress = issue.done_ratio and (issue.done_ratio .. "%") or ""
-  local subject = issue.subject or ""
+
+  local parts = {}
+  for _, name in ipairs(config.get().issue_columns) do
+    local col = M.COLUMNS[name]
+    if col then
+      table.insert(parts, string.format("%-" .. col.width .. "s", col.get(issue)))
+    elseif not warned_unknown_columns[name] then
+      warned_unknown_columns[name] = true
+      vim.notify(
+        "Redmine: unknown issue_columns entry '"
+          .. name
+          .. "'. Available: "
+          .. table.concat(M.available_columns(), ", "),
+        vim.log.levels.WARN
+      )
+    end
+  end
 
   local suffix = {}
   if issue.__updated or opts.updated then
@@ -31,15 +100,11 @@ function M.issue_line(issue, opts)
   if draft_ids[tostring(issue.id)] then
     table.insert(suffix, config.get().draft_indicator)
   end
+  if #suffix > 0 then
+    table.insert(parts, table.concat(suffix, " "))
+  end
 
-  return string.format(
-    "#%-6s %-50s %-14s %6s %s",
-    issue.id,
-    subject:sub(1, 50),
-    status,
-    progress,
-    table.concat(suffix, " ")
-  )
+  return table.concat(parts, " ")
 end
 
 local GROUP_FIELD_LABEL = {
