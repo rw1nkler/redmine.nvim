@@ -8,10 +8,12 @@ local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
 local watches = require("redmine.storage.watches")
 local drafts = require("redmine.storage.drafts")
+local format = require("redmine.ui.format")
 
 local M = {}
 
 local RULE = string.rep("\u{2500}", 42)
+local NS = vim.api.nvim_create_namespace("redmine_issue")
 
 local function buf_name(issue_id)
   return "redmine://issue/" .. issue_id
@@ -27,49 +29,92 @@ local function find_existing_buf(issue_id)
   return nil
 end
 
+local FIELD_LABEL_WIDTH = 11 -- e.g. "Assignee:" padded, so values line up
+
+--- Builds the issue buffer's lines plus a list of highlight instructions
+--- ({ line (0-indexed), col_start, col_end, hl_group }) to apply once the
+--- lines are in the buffer. Status/priority values reuse the exact same
+--- highlight groups as the issue picker, for a consistent color language.
 local function render(issue)
   local lines = {}
+  local highlights = {}
   local journal_ranges = {}
 
-  table.insert(lines, string.format("#%d \u{2014} %s", issue.id, issue.subject or ""))
-  table.insert(lines, RULE)
-  table.insert(lines, "")
-  table.insert(lines, "Project:     " .. (issue.project and issue.project.name or ""))
-  table.insert(lines, "Status:      " .. (issue.status and issue.status.name or ""))
-  table.insert(lines, "Priority:    " .. (issue.priority and issue.priority.name or ""))
-  table.insert(lines, "Assignee:    " .. (issue.assigned_to and issue.assigned_to.name or "(none)"))
-  table.insert(lines, "Progress:    " .. (issue.done_ratio or 0) .. "%")
+  local function hl(line_idx, col_start, col_end, group)
+    if group and col_end > col_start then
+      table.insert(highlights, { line = line_idx, col_start = col_start, col_end = col_end, hl_group = group })
+    end
+  end
+
+  local function add(text)
+    table.insert(lines, text)
+    return #lines - 1 -- 0-indexed line number of the line just added
+  end
+
+  local function field(label, value, value_hl, icon)
+    local prefix = string.format("%-" .. FIELD_LABEL_WIDTH .. "s ", label)
+    icon = icon or ""
+    local line_idx = add(prefix .. icon .. value)
+    hl(line_idx, 0, #label, "RedmineFieldLabel")
+    hl(line_idx, #prefix, #prefix + #icon + #value, value_hl)
+  end
+
+  local title_line = add(string.format("#%d \u{2014} %s", issue.id, issue.subject or ""))
+  hl(title_line, 0, #lines[#lines], "RedmineIssueTitle")
+  hl(add(RULE), 0, #RULE, "RedmineRule")
+  add("")
+
+  field("Project:", issue.project and issue.project.name or "")
+  field("Status:", issue.status and issue.status.name or "", format.status_highlight(issue.status))
+
+  local priority_icon = format.priority_icon(issue.priority)
+  field(
+    "Priority:",
+    issue.priority and issue.priority.name or "",
+    format.priority_highlight(issue.priority),
+    priority_icon and (priority_icon .. " ") or nil
+  )
+
+  field("Assignee:", issue.assigned_to and issue.assigned_to.name or "(none)")
+  field("Progress:", (issue.done_ratio or 0) .. "%")
+
   if drafts.exists(issue.id) then
-    table.insert(lines, "Draft:       yes (press d to open, S to send)")
+    field("Draft:", "yes (press d to open, S to send)", "RedmineDraft")
   end
   if watches.is_watched(issue.id) then
-    table.insert(lines, "Watching:    yes")
+    field("Watching:", "yes", "RedmineWatching")
   end
-  table.insert(lines, "")
-  table.insert(lines, "DESCRIPTION")
-  table.insert(lines, RULE)
-  table.insert(lines, "")
+
+  add("")
+  hl(add("DESCRIPTION"), 0, #"DESCRIPTION", "RedmineSectionHeader")
+  hl(add(RULE), 0, #RULE, "RedmineRule")
+  add("")
   for _, l in ipairs(vim.split(issue.description or "", "\n")) do
-    table.insert(lines, l)
+    add(l)
   end
-  table.insert(lines, "")
-  table.insert(lines, "JOURNAL")
-  table.insert(lines, RULE)
-  table.insert(lines, "")
+
+  add("")
+  hl(add("JOURNAL"), 0, #"JOURNAL", "RedmineSectionHeader")
+  hl(add(RULE), 0, #RULE, "RedmineRule")
+  add("")
 
   for _, journal in ipairs(issue.journals or {}) do
     if journal.notes and journal.notes ~= "" then
       local start_line = #lines
-      table.insert(lines, string.format("%s  %s", journal.created_on or "", journal.user and journal.user.name or ""))
+      local date = journal.created_on or ""
+      local author = journal.user and journal.user.name or ""
+      local header_line = add(string.format("%s  %s", date, author))
+      hl(header_line, 0, #date, "RedmineJournalDate")
+      hl(header_line, #date + 2, #date + 2 + #author, "RedmineJournalAuthor")
       for _, l in ipairs(vim.split(journal.notes, "\n")) do
-        table.insert(lines, l)
+        add(l)
       end
-      table.insert(lines, "")
+      add("")
       table.insert(journal_ranges, { start_line = start_line, end_line = #lines - 1, id = journal.id })
     end
   end
 
-  return lines, journal_ranges
+  return lines, journal_ranges, highlights
 end
 
 local function set_keymaps(buf, issue_id)
@@ -147,13 +192,18 @@ function M.open(issue_id)
       set_keymaps(buf, issue_id)
     end
 
-    local lines, journal_ranges = render(issue)
+    local lines, journal_ranges, highlights = render(issue)
     vim.bo[buf].modifiable = true
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
     vim.bo[buf].modifiable = false
     vim.bo[buf].modified = false
     vim.b[buf].redmine_issue_id = issue_id
     vim.b[buf].redmine_journal_ranges = journal_ranges
+
+    vim.api.nvim_buf_clear_namespace(buf, NS, 0, -1)
+    for _, h in ipairs(highlights) do
+      vim.api.nvim_buf_set_extmark(buf, NS, h.line, h.col_start, { end_col = h.col_end, hl_group = h.hl_group })
+    end
 
     vim.api.nvim_set_current_buf(buf)
 

@@ -87,6 +87,8 @@ vim.api.nvim_set_hl(0, "RedminePriorityUrgent", { fg = "#ff0000", bold = true })
 vim.api.nvim_set_hl(0, "RedmineStatusOpen", { fg = "#5fafff" })
 ```
 
+The issue buffer is highlighted too, reusing the same status/priority groups as the picker: the `#123 — Subject` title (`RedmineIssueTitle`), field labels (`RedmineFieldLabel`), the Status/Priority values (colored the same as in the picker, priority icon included), `Draft:`/`Watching:` lines, section headers (`RedmineSectionHeader`), and each journal entry's date (`RedmineJournalDate`) and author (`RedmineJournalAuthor`) separately.
+
 Credentials are never stored in plugin config files or logged. Local
 storage under `stdpath("state") .. "/redmine/"` is limited to note drafts
 and minimal watch metadata (issue id + last-seen `updated_on`) -- never

@@ -22,6 +22,15 @@ function M.setup()
   vim.api.nvim_set_hl(0, "RedminePriorityHigh", { default = true, link = "DiagnosticWarn" })
   vim.api.nvim_set_hl(0, "RedminePriorityUrgent", { default = true, link = "DiagnosticError" })
   vim.api.nvim_set_hl(0, "RedminePriorityImmediate", { default = true, link = "ErrorMsg" })
+
+  -- Issue buffer structure.
+  vim.api.nvim_set_hl(0, "RedmineIssueTitle", { default = true, link = "Title" })
+  vim.api.nvim_set_hl(0, "RedmineRule", { default = true, link = "Comment" })
+  vim.api.nvim_set_hl(0, "RedmineFieldLabel", { default = true, link = "Label" })
+  vim.api.nvim_set_hl(0, "RedmineSectionHeader", { default = true, link = "Title" })
+  vim.api.nvim_set_hl(0, "RedmineJournalDate", { default = true, link = "Comment" })
+  vim.api.nvim_set_hl(0, "RedmineJournalAuthor", { default = true, link = "Identifier" })
+  vim.api.nvim_set_hl(0, "RedmineWatching", { default = true, link = "DiagnosticInfo" })
 end
 
 return M
