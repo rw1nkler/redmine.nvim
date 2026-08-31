@@ -91,20 +91,13 @@ function M.recent()
 end
 
 function M.search()
-  vim.ui.input({ prompt = "Search issues: " }, function(query)
-    if not query or query == "" then
-      return
-    end
-    with_client(function(client)
-      issues_api.list(client, { subject = "~" .. query, status_id = "*", limit = 100 }, function(result)
-        if not result.ok then
-          vim.notify("Redmine: search failed", vim.log.levels.ERROR)
-          return
-        end
-        show_issues(result.issues, 'Search: "' .. query .. '"')
-      end)
-    end)
-  end)
+  picker.live_search_issues({
+    prompt = "Search Redmine Issues",
+    on_select = open_issue,
+    on_watch_toggle = function(issue)
+      watched.toggle(issue.id)
+    end,
+  })
 end
 
 local function project_submenu(project)
@@ -130,16 +123,14 @@ local function project_submenu(project)
           end
         end)
       elseif choice == "Search" then
-        vim.ui.input({ prompt = "Search issues in " .. project.name .. ": " }, function(query)
-          if not query or query == "" then
-            return
-          end
-          issues_api.list(client, { project_id = project.id, subject = "~" .. query, status_id = "*", limit = 100 }, function(result)
-            if result.ok then
-              show_issues(result.issues, project.name .. " \u{2014} " .. query)
-            end
-          end)
-        end)
+        picker.live_search_issues({
+          prompt = project.name .. " \u{2014} Search",
+          project_id = project.id,
+          on_select = open_issue,
+          on_watch_toggle = function(issue)
+            watched.toggle(issue.id)
+          end,
+        })
       end
     end)
     end,

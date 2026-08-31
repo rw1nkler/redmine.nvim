@@ -6,6 +6,8 @@
 
 local config = require("redmine.config")
 local format = require("redmine.ui.format")
+local redmine = require("redmine.init")
+local issues_api = require("redmine.api.issues")
 
 local M = {}
 
@@ -107,6 +109,158 @@ function M.pick_issues(issues, opts)
     on_select = opts.on_select,
     extra_mappings = opts.on_watch_toggle and { w = opts.on_watch_toggle } or nil,
   })
+end
+
+local SEARCH_DEBOUNCE_MS = 200
+
+--- Build a Telescope finder that queries Redmine's subject filter live as
+--- the user types in the Telescope prompt, debounced so every keystroke
+--- doesn't fire a request. `extra_query` is merged into the issue filter
+--- (e.g. { project_id = ... }) to scope the search.
+local function live_subject_finder(extra_query)
+  local generation = 0
+  local timer = nil
+
+  return function(prompt, process_result, process_complete)
+    generation = generation + 1
+    local this_generation = generation
+
+    if timer then
+      timer:stop()
+      timer:close()
+      timer = nil
+    end
+
+    if prompt == "" then
+      process_complete()
+      return
+    end
+
+    timer = vim.loop.new_timer()
+    timer:start(
+      SEARCH_DEBOUNCE_MS,
+      0,
+      vim.schedule_wrap(function()
+        if this_generation ~= generation then
+          process_complete()
+          return
+        end
+        local client, err = redmine.get_client()
+        if not client then
+          vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
+          process_complete()
+          return
+        end
+        local query =
+          vim.tbl_extend("force", { subject = "~" .. prompt, status_id = "*", limit = 50 }, extra_query or {})
+        issues_api.list(client, query, function(result)
+          if this_generation ~= generation then
+            process_complete()
+            return
+          end
+          vim.schedule(function()
+            if result.ok then
+              for _, issue in ipairs(result.issues) do
+                process_result(issue)
+              end
+            end
+            process_complete()
+          end)
+        end)
+      end)
+    )
+  end
+end
+
+--- Live issue search, Telescope-only: the query is typed directly into the
+--- Telescope prompt and results update as Redmine is queried (like
+--- live_grep), rather than a separate vim.ui.input step before a picker.
+--- opts = { prompt, project_id, on_select(issue), on_watch_toggle(issue) }
+function M.live_search_issues(opts)
+  opts = opts or {}
+
+  if not has_telescope() then
+    -- No live-typeahead without Telescope; fall back to prompt-then-list.
+    vim.ui.input({ prompt = "Search issues: " }, function(query)
+      if not query or query == "" then
+        return
+      end
+      local client, err = redmine.get_client()
+      if not client then
+        vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
+        return
+      end
+      local filter = vim.tbl_extend(
+        "force",
+        { subject = "~" .. query, status_id = "*", limit = 100 },
+        opts.project_id and { project_id = opts.project_id } or {}
+      )
+      issues_api.list(client, filter, function(result)
+        if not result.ok then
+          vim.notify("Redmine: search failed", vim.log.levels.ERROR)
+          return
+        end
+        M.pick_issues(result.issues, opts)
+      end)
+    end)
+    return
+  end
+
+  local pickers = require("telescope.pickers")
+  local sorters = require("telescope.sorters")
+  local actions = require("telescope.actions")
+  local action_state = require("telescope.actions.state")
+
+  local entry_maker = function(issue)
+    return {
+      value = issue,
+      display = format.issue_line(issue, opts),
+      ordinal = string.format("#%s %s", issue.id, issue.subject or ""),
+    }
+  end
+
+  local fetch = live_subject_finder(opts.project_id and { project_id = opts.project_id } or nil)
+
+  -- Minimal finder object matching Telescope's expected interface (see
+  -- telescope.finders' `_callable_obj`): callable via __call -> :_find(),
+  -- plus a no-op :close() that the picker calls on teardown.
+  local LiveFinder = {}
+  LiveFinder.__index = LiveFinder
+  LiveFinder.__call = function(t, ...)
+    return t:_find(...)
+  end
+  function LiveFinder:_find(prompt, process_result, process_complete)
+    fetch(prompt, function(issue)
+      process_result(entry_maker(issue))
+    end, process_complete)
+  end
+  function LiveFinder:close() end
+
+  pickers
+    .new({}, {
+      prompt_title = opts.prompt or "Search Redmine Issues",
+      finder = setmetatable({}, LiveFinder),
+      sorter = sorters.empty(),
+      attach_mappings = function(prompt_bufnr, map)
+        actions.select_default:replace(function()
+          local selection = action_state.get_selected_entry()
+          actions.close(prompt_bufnr)
+          if selection and opts.on_select then
+            opts.on_select(selection.value)
+          end
+        end)
+        if opts.on_watch_toggle then
+          map("n", "w", function()
+            local selection = action_state.get_selected_entry()
+            if selection then
+              opts.on_watch_toggle(selection.value)
+            end
+          end)
+        end
+        return true
+      end,
+    })
+    :find()
 end
 
 --- Two-step grouped picker: choose a group, then choose an issue within it.
