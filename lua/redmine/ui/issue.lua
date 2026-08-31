@@ -119,6 +119,7 @@ local function render(issue)
       hl(header_line, 0, #number, "RedmineJournalNumber")
       hl(header_line, #number + 1, #number + 1 + #author, "RedmineJournalAuthor")
       hl(header_line, #number + 1 + #author + 2, #number + 1 + #author + 2 + #date, "RedmineJournalDate")
+      add("")
       for _, l in ipairs(vim.split(journal.notes, "\n")) do
         add(l)
       end
