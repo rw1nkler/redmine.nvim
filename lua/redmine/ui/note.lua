@@ -109,6 +109,8 @@ local function open_buffer(issue_id)
     vim.api.nvim_buf_delete(buf, { force = true })
   end, { buffer = buf, silent = true, desc = "Redmine: close" })
 
+  require("redmine.ui.hints").map_show(buf)
+
   vim.api.nvim_set_current_buf(buf)
   return buf
 end

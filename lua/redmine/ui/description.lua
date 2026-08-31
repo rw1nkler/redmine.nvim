@@ -102,6 +102,8 @@ function M.open_edit(issue_id)
       vim.keymap.set("n", "q", function()
         vim.api.nvim_buf_delete(buf, { force = true })
       end, { buffer = buf, silent = true, desc = "Redmine: close" })
+
+      require("redmine.ui.hints").map_show(buf)
     end
 
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(result.issue.description or "", "\n"))

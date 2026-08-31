@@ -206,6 +206,8 @@ local function set_keymaps(buf, issue_id)
   map("q", function()
     vim.api.nvim_buf_delete(buf, { force = true })
   end, "Redmine: close")
+
+  require("redmine.ui.hints").map_show(buf)
 end
 
 --- Open (or refresh) the buffer for `issue_id`. Always fetches fresh data.
