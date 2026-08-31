@@ -109,6 +109,8 @@ issue or journal content.
     :RedmineWatch          watch the current issue
     :RedmineUnwatch        unwatch the current issue
     :RedmineCapabilities   show which API operations have been verified to work
+    :RedmineDebug          toggle capturing every REST API request/response
+    :RedmineLog            open a live-updating buffer of captured API calls
 
 ## Keymaps
 
@@ -143,6 +145,22 @@ Draft / journal-edit / description-edit buffers:
     <C-s>  save (draft: locally only; journal edit: sends, with confirmation)
     S      send draft (draft buffer only)
     q      close
+
+## Debugging connectivity
+
+If issues aren't loading against your instance, run `:RedmineDebug` to
+start capturing every REST API request the plugin makes, then
+`:RedmineLog` to open a live-updating buffer showing each one as it
+happens: method, path, HTTP status, timing, and a preview of the
+response body. `C` in the log buffer clears it, `q` closes it (capturing
+keeps running in the background either way; toggle it off with
+`:RedmineDebug` again). `require("redmine").setup({ debug = true })`
+starts capturing from startup instead of needing to toggle it on.
+
+The log never contains credentials -- no Authorization header, no
+`X-Redmine-API-Key` value, no Basic Auth user/password. Only the
+method/path/query, status, timing, and response body are captured,
+since the client never puts the API key in the URL.
 
 ## Local Redmine 6.1.4 test environment
 

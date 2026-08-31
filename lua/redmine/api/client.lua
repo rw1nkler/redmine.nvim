@@ -6,6 +6,8 @@
 --
 -- Never logs credentials, API keys, or Authorization headers.
 
+local debug_log = require("redmine.debug")
+
 local Client = {}
 Client.__index = Client
 
@@ -52,6 +54,25 @@ end
 function Client:request(opts, callback)
   local method = opts.method or "GET"
   local url = self.url .. opts.path .. build_query(opts.query)
+  local start_ns = vim.loop.hrtime()
+
+  -- Never includes credentials: only method/path/query, status, timing,
+  -- and the response body -- the same things request() already returns
+  -- to its own caller. See redmine.debug for what's captured/redacted.
+  local function finish(result)
+    debug_log.log({
+      method = method,
+      path = opts.path,
+      query = opts.query,
+      ok = result.ok,
+      status = result.status,
+      error = result.error,
+      detail = result.detail,
+      body = result.raw,
+      duration_ms = math.floor((vim.loop.hrtime() - start_ns) / 1e6),
+    })
+    callback(result)
+  end
 
   local args = {
     "curl",
@@ -81,7 +102,7 @@ function Client:request(opts, callback)
   vim.system(args, { text = true }, function(obj)
     vim.schedule(function()
       if obj.code ~= 0 then
-        callback({
+        finish({
           ok = false,
           error = "connection_failed",
           detail = obj.stderr,
@@ -92,7 +113,7 @@ function Client:request(opts, callback)
       local raw = obj.stdout or ""
       local body, status_str = raw:match("^(.*)\n(%d%d%d)%s*$")
       if not status_str then
-        callback({ ok = false, error = "malformed_response", detail = raw })
+        finish({ ok = false, error = "malformed_response", detail = raw })
         return
       end
 
@@ -103,13 +124,13 @@ function Client:request(opts, callback)
         if success then
           decoded = result
         else
-          callback({ ok = false, status = status, error = "malformed_json", raw = body })
+          finish({ ok = false, status = status, error = "malformed_json", raw = body })
           return
         end
       end
 
       if status >= 200 and status < 300 then
-        callback({ ok = true, status = status, body = decoded, raw = body })
+        finish({ ok = true, status = status, body = decoded, raw = body })
       else
         local errors = decoded and decoded.errors or nil
         local err = "http_error"
@@ -122,7 +143,7 @@ function Client:request(opts, callback)
         elseif status == 422 then
           err = "unprocessable"
         end
-        callback({ ok = false, status = status, body = decoded, raw = body, errors = errors, error = err })
+        finish({ ok = false, status = status, body = decoded, raw = body, errors = errors, error = err })
       end
     end)
   end)

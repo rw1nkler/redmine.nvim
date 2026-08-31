@@ -1,0 +1,51 @@
+local debug_log = require("redmine.debug")
+
+describe("redmine.debug", function()
+  before_each(function()
+    debug_log.disable()
+    debug_log.clear()
+  end)
+
+  it("captures nothing while disabled", function()
+    debug_log.log({ method = "GET", path = "/issues.json", ok = true, status = 200 })
+    assert.equals(0, #debug_log.entries)
+  end)
+
+  it("captures requests while enabled", function()
+    debug_log.enable()
+    debug_log.log({ method = "GET", path = "/issues.json", ok = true, status = 200, duration_ms = 42 })
+    assert.equals(1, #debug_log.entries)
+    assert.equals("GET", debug_log.entries[1].method)
+    assert.equals(200, debug_log.entries[1].status)
+  end)
+
+  it("caps the number of retained entries", function()
+    debug_log.enable()
+    for i = 1, 250 do
+      debug_log.log({ method = "GET", path = "/issues/" .. i .. ".json", ok = true, status = 200 })
+    end
+    assert.truthy(#debug_log.entries <= 200)
+  end)
+
+  it("never stores raw request/response bodies as sent -- only a preview under `body_preview`", function()
+    debug_log.enable()
+    debug_log.log({ method = "GET", path = "/x", ok = true, status = 200, body = "hello world" })
+    assert.is_nil(debug_log.entries[1].body)
+    assert.equals("hello world", debug_log.entries[1].body_preview)
+  end)
+
+  it("format_entry never includes fields that could carry credentials", function()
+    debug_log.enable()
+    debug_log.log({ method = "GET", path = "/issues.json", ok = true, status = 200, duration_ms = 10 })
+    local lines = debug_log.format_entry(debug_log.entries[1])
+    local text = table.concat(lines, "\n")
+    assert.is_nil(text:match("Authorization"))
+    assert.is_nil(text:match("X%-Redmine%-API%-Key"))
+  end)
+
+  it("toggle flips and returns the new state", function()
+    debug_log.disable()
+    assert.is_true(debug_log.toggle())
+    assert.is_false(debug_log.toggle())
+  end)
+end)

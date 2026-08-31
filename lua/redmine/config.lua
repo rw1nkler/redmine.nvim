@@ -12,6 +12,11 @@ local defaults = {
   draft_indicator = "[draft]",
   picker = "auto", -- "auto" | "telescope" | "native"
 
+  -- Capture every REST API call (method/path/status/timing/response body
+  -- preview -- never credentials) for :RedmineLog. Can also be toggled at
+  -- runtime with :RedmineDebug.
+  debug = false,
+
   -- Columns shown for each issue in pickers, in order. Any of:
   -- id, subject, status, tracker, priority, category, milestone, project,
   -- assignee, author, progress, created, created_date, updated,

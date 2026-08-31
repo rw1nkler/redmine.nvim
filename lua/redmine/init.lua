@@ -1,5 +1,6 @@
 local config = require("redmine.config")
 local Client = require("redmine.api.client")
+local debug_log = require("redmine.debug")
 
 local M = {}
 
@@ -11,6 +12,9 @@ function M.setup(opts)
   client = nil -- rebuild lazily with the new config
 
   local cfg = config.get()
+  if cfg.debug then
+    debug_log.enable()
+  end
   if refresh_timer then
     refresh_timer:stop()
     refresh_timer:close()

@@ -6,6 +6,7 @@ local watched = require("redmine.ui.watched")
 local note = require("redmine.ui.note")
 local drafts = require("redmine.storage.drafts")
 local capabilities = require("redmine.api.capabilities")
+local debug_log = require("redmine.debug")
 
 local M = {}
 
@@ -298,6 +299,18 @@ function M.capabilities()
   end)
 end
 
+--- Toggle capturing every REST API request/response (method, path,
+--- status, timing, response body preview -- never credentials).
+function M.debug_toggle()
+  local enabled = debug_log.toggle()
+  vim.notify("Redmine: debug logging " .. (enabled and "enabled" or "disabled"), vim.log.levels.INFO)
+end
+
+--- Open the live-updating REST API call log buffer.
+function M.log()
+  require("redmine.ui.log").open()
+end
+
 local function create_commands()
   local specs = {
     Redmine = M.main,
@@ -315,6 +328,8 @@ local function create_commands()
     RedmineWatch = M.watch,
     RedmineUnwatch = M.unwatch,
     RedmineCapabilities = M.capabilities,
+    RedmineDebug = M.debug_toggle,
+    RedmineLog = M.log,
   }
   for name, fn in pairs(specs) do
     vim.api.nvim_create_user_command(name, fn, {})
