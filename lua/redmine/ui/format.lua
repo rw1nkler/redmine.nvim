@@ -334,9 +334,9 @@ end
 --- Every field the project picker line can show, keyed by the name used
 --- in config.project_columns.
 M.PROJECT_COLUMNS = {
-  id = { width = 5, get = function(p) return "#" .. tostring(p.id) end },
-  name = { width = 30, get = function(p) return p.name or "" end },
-  identifier = { width = 22, get = function(p) return p.identifier or "" end },
+  id = { width = 7, get = function(p) return "#" .. tostring(p.id) end },
+  name = { width = 30, get = function(p) return (p.name or ""):sub(1, 30) end },
+  identifier = { width = 22, get = function(p) return (p.identifier or ""):sub(1, 22) end },
   status = {
     width = 9,
     get = M.project_status_label,
