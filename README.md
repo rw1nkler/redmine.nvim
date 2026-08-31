@@ -175,6 +175,57 @@ Draft / journal-edit / description-edit buffers:
     S      send draft (draft buffer only)
     q      close
 
+Every redmine.nvim buffer (issue view, draft, journal edit, description
+edit) also binds:
+
+    ?      show which-key hints for this buffer, on demand
+
+Useful because which-key only pops up automatically while a key sequence
+is still ambiguous (mid-prefix, e.g. after `g` or `<leader>`); every
+mapping above is a complete, no-shared-prefix single key, so it fires
+immediately and which-key never gets a "waiting" window to show anything
+on its own. `?` asks for it explicitly instead. Requires
+[which-key.nvim](https://github.com/folke/which-key.nvim) to be
+installed and `require("which-key").setup({})` called somewhere in your
+config -- otherwise `?` just prints a notice instead of erroring.
+
+## Global keybindings (example)
+
+The plugin itself only registers buffer-local mappings and `:Redmine*`
+commands -- never global keybindings on its own, so it can't clash with
+anything in your config unasked. If you want a `<leader>r`-prefixed
+shortcut to every command, add something like this to your own
+`init.lua`:
+
+```lua
+vim.keymap.set('n', '<leader>rr', '<cmd>Redmine<CR>', { desc = 'Redmine: main menu' })
+vim.keymap.set('n', '<leader>rm', '<cmd>RedmineMyIssues<CR>', { desc = 'Redmine: my open issues' })
+vim.keymap.set('n', '<leader>rw', '<cmd>RedmineWatched<CR>', { desc = 'Redmine: watched issues' })
+vim.keymap.set('n', '<leader>rp', '<cmd>RedmineProject<CR>', { desc = 'Redmine: project' })
+vim.keymap.set('n', '<leader>ro', '<cmd>RedmineProjectOpen<CR>', { desc = 'Redmine: project open issues' })
+vim.keymap.set('n', '<leader>rs', '<cmd>RedmineSearch<CR>', { desc = 'Redmine: search' })
+vim.keymap.set('n', '<leader>rc', '<cmd>RedmineRecent<CR>', { desc = 'Redmine: recently updated' })
+vim.keymap.set('n', '<leader>rf', '<cmd>RedmineRefresh<CR>', { desc = 'Redmine: refresh issue' })
+vim.keymap.set('n', '<leader>rd', '<cmd>RedmineDraft<CR>', { desc = 'Redmine: open draft' })
+vim.keymap.set('n', '<leader>rD', '<cmd>RedmineSendDraft<CR>', { desc = 'Redmine: send draft' })
+vim.keymap.set('n', '<leader>rW', '<cmd>RedmineWatch<CR>', { desc = 'Redmine: watch issue' })
+vim.keymap.set('n', '<leader>rU', '<cmd>RedmineUnwatch<CR>', { desc = 'Redmine: unwatch issue' })
+vim.keymap.set('n', '<leader>ri', '<cmd>RedmineCapabilities<CR>', { desc = 'Redmine: capabilities' })
+vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
+vim.keymap.set('n', '<leader>rb', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
+
+-- Optional: label the prefix in which-key's popup instead of a generic one.
+local wk_ok, wk = pcall(require, 'which-key')
+if wk_ok then
+  wk.add({ { '<leader>r', group = 'Redmine' } })
+end
+```
+
+`rf`/`rW`/`rU` (refresh/watch/unwatch) only do something when run from
+inside an issue buffer -- from anywhere else they warn instead of
+misfiring, so it's safe to trigger them from a draft/description/journal
+edit buffer without disturbing unsaved text.
+
 ## Debugging connectivity
 
 If issues aren't loading against your instance, run `:RedmineDebug` to
