@@ -209,22 +209,66 @@ local function live_subject_finder(extra_query)
           process_complete()
           return
         end
+
+        -- Two parallel lookups merged together: subject substring match
+        -- (as before), plus -- when the query is all digits -- an exact
+        -- issue-number fetch, since Redmine's issue_id filter only
+        -- supports exact ids, not "id contains N". Deduped by id in case
+        -- both happen to find the same issue.
+        local seen_ids = {}
+        local pending = 0
+
+        local function emit(issue)
+          if not seen_ids[issue.id] then
+            seen_ids[issue.id] = true
+            process_result(issue)
+          end
+        end
+
+        local function done_one()
+          pending = pending - 1
+          if pending <= 0 then
+            process_complete()
+          end
+        end
+
+        pending = pending + 1
         local query =
           vim.tbl_extend("force", { subject = "~" .. prompt, status_id = "*", limit = 50 }, extra_query or {})
         issues_api.list(client, query, function(result)
           if this_generation ~= generation then
-            process_complete()
+            done_one()
             return
           end
           vim.schedule(function()
             if result.ok then
               for _, issue in ipairs(result.issues) do
-                process_result(issue)
+                emit(issue)
               end
             end
-            process_complete()
+            done_one()
           end)
         end)
+
+        if prompt:match("^%d+$") then
+          pending = pending + 1
+          issues_api.get(client, tonumber(prompt), {}, function(result)
+            if this_generation ~= generation then
+              done_one()
+              return
+            end
+            vim.schedule(function()
+              if result.ok then
+                local issue = result.issue
+                local project_id = extra_query and extra_query.project_id
+                if not project_id or (issue.project and issue.project.id == project_id) then
+                  emit(issue)
+                end
+              end
+              done_one()
+            end)
+          end)
+        end
       end)
     )
   end

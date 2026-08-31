@@ -107,7 +107,8 @@ issue or journal content.
     :RedmineWatched        your watched issues, with an updated-indicator
     :RedmineProject        pick a project, then a view within it
     :RedmineProjectOpen    all open issues in a project (paginated), with grouping
-    :RedmineSearch         subject search
+    :RedmineSearch         subject search (a pure-digit query also does an
+                           exact issue-number lookup, merged into results)
     :RedmineRecent         recently updated issues
     :RedmineRefresh        refresh the current issue buffer from Redmine
     :RedmineDraft          open a local draft note
