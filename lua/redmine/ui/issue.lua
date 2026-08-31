@@ -9,20 +9,24 @@ local issues_api = require("redmine.api.issues")
 local watches = require("redmine.storage.watches")
 local drafts = require("redmine.storage.drafts")
 local format = require("redmine.ui.format")
+local bufname = require("redmine.ui.bufname")
 
 local M = {}
 
 local RULE = string.rep("\u{2500}", 42)
 local NS = vim.api.nvim_create_namespace("redmine_issue")
 
-local function buf_name(issue_id)
-  return "redmine://issue/" .. issue_id
+local function buf_name(issue_id, subject)
+  return "redmine://issue/" .. bufname.issue_title(issue_id, subject)
 end
 
+-- Buffers are found by buffer-local id, not by name: the name includes the
+-- subject so it stays readable in :ls / the tabline, but that means it can
+-- change (e.g. if the subject was edited elsewhere), so it can't be used
+-- as a stable lookup key.
 local function find_existing_buf(issue_id)
-  local name = buf_name(issue_id)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(buf):match(name .. "$") then
+    if vim.b[buf].redmine_kind == "issue" and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id) then
       return buf
     end
   end
@@ -189,18 +193,21 @@ function M.open(issue_id)
     local buf = find_existing_buf(issue_id)
     if not buf then
       buf = vim.api.nvim_create_buf(false, true)
-      vim.api.nvim_buf_set_name(buf, buf_name(issue_id))
       vim.bo[buf].buftype = "nofile"
       vim.bo[buf].swapfile = false
       vim.bo[buf].filetype = "redmine-issue"
       set_keymaps(buf, issue_id)
     end
+    -- Renamed on every open/refresh in case the subject changed since the
+    -- buffer was first created.
+    pcall(vim.api.nvim_buf_set_name, buf, buf_name(issue_id, issue.subject))
 
     local lines, journal_ranges, highlights = render(issue)
     vim.bo[buf].modifiable = true
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
     vim.bo[buf].modifiable = false
     vim.bo[buf].modified = false
+    vim.b[buf].redmine_kind = "issue"
     vim.b[buf].redmine_issue_id = issue_id
     vim.b[buf].redmine_journal_ranges = journal_ranges
 

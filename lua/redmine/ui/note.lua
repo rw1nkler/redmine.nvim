@@ -7,11 +7,12 @@ local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
 local drafts = require("redmine.storage.drafts")
 local capabilities = require("redmine.api.capabilities")
+local bufname = require("redmine.ui.bufname")
 
 local M = {}
 
-local function buf_name(issue_id)
-  return "redmine://note/" .. issue_id
+local function buf_name(issue_id, subject)
+  return "redmine://note/" .. bufname.issue_title(issue_id, subject)
 end
 
 local function template(issue_id)
@@ -51,9 +52,8 @@ local function save_draft_from_buf(buf, issue_id)
 end
 
 local function find_existing_buf(issue_id)
-  local name = buf_name(issue_id)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(buf):match(name .. "$") then
+    if vim.b[buf].redmine_kind == "note" and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id) then
       return buf
     end
   end
@@ -69,9 +69,21 @@ local function open_buffer(issue_id)
 
   buf = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_name(buf, buf_name(issue_id))
+  vim.b[buf].redmine_kind = "note"
+  vim.b[buf].redmine_issue_id = issue_id
   vim.bo[buf].buftype = "acwrite"
   vim.bo[buf].filetype = "redmine-note"
   vim.bo[buf].swapfile = false
+
+  -- Rename with the subject once known, without delaying the buffer open.
+  local client = redmine.get_client()
+  if client then
+    issues_api.get(client, issue_id, {}, function(result)
+      if result.ok and vim.api.nvim_buf_is_valid(buf) then
+        pcall(vim.api.nvim_buf_set_name, buf, buf_name(issue_id, result.issue.subject))
+      end
+    end)
+  end
 
   local existing = drafts.load(issue_id)
   local lines = existing and vim.split(existing, "\n") or template(issue_id)

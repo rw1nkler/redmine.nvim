@@ -192,8 +192,15 @@ function M.main()
   })
 end
 
+-- Compose buffers (note/journal/description) also carry redmine_issue_id
+-- for their own lookups, so this must check redmine_kind too -- otherwise
+-- e.g. :RedmineRefresh from inside a draft buffer would act as if run from
+-- the issue view.
 local function current_issue_id()
-  return vim.b.redmine_issue_id
+  if vim.b.redmine_kind == "issue" then
+    return vim.b.redmine_issue_id
+  end
+  return nil
 end
 
 --- Show a Telescope picker of issues that have a local draft, with the

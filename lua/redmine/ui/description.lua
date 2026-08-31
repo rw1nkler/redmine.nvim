@@ -8,17 +8,17 @@
 local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
 local capabilities = require("redmine.api.capabilities")
+local bufname = require("redmine.ui.bufname")
 
 local M = {}
 
-local function buf_name(issue_id)
-  return "redmine://description/" .. issue_id
+local function buf_name(issue_id, subject)
+  return "redmine://description/" .. bufname.issue_title(issue_id, subject)
 end
 
 local function find_existing_buf(issue_id)
-  local name = buf_name(issue_id)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(buf):match(name .. "$") then
+    if vim.b[buf].redmine_kind == "description" and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id) then
       return buf
     end
   end
@@ -81,7 +81,9 @@ function M.open_edit(issue_id)
     local buf = find_existing_buf(issue_id)
     if not buf then
       buf = vim.api.nvim_create_buf(true, false)
-      vim.api.nvim_buf_set_name(buf, buf_name(issue_id))
+      vim.api.nvim_buf_set_name(buf, buf_name(issue_id, result.issue.subject))
+      vim.b[buf].redmine_kind = "description"
+      vim.b[buf].redmine_issue_id = issue_id
       vim.bo[buf].buftype = "acwrite"
       vim.bo[buf].filetype = "redmine-description"
       vim.bo[buf].swapfile = false

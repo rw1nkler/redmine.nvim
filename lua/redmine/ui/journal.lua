@@ -7,17 +7,21 @@ local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
 local journals_api = require("redmine.api.journals")
 local capabilities = require("redmine.api.capabilities")
+local bufname = require("redmine.ui.bufname")
 
 local M = {}
 
-local function buf_name(issue_id, journal_id)
-  return "redmine://journal/" .. issue_id .. "/" .. journal_id
+local function buf_name(issue_id, journal_id, subject)
+  return "redmine://journal/" .. bufname.issue_title(issue_id, subject) .. " (note " .. journal_id .. ")"
 end
 
 local function find_existing_buf(issue_id, journal_id)
-  local name = buf_name(issue_id, journal_id)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(buf):match(name .. "$") then
+    if
+      vim.b[buf].redmine_kind == "journal"
+      and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id)
+      and tostring(vim.b[buf].redmine_journal_id) == tostring(journal_id)
+    then
       return buf
     end
   end
@@ -93,7 +97,10 @@ function M.open_edit(issue_id, journal_id)
     local buf = find_existing_buf(issue_id, journal_id)
     if not buf then
       buf = vim.api.nvim_create_buf(true, false)
-      vim.api.nvim_buf_set_name(buf, buf_name(issue_id, journal_id))
+      vim.api.nvim_buf_set_name(buf, buf_name(issue_id, journal_id, result.issue.subject))
+      vim.b[buf].redmine_kind = "journal"
+      vim.b[buf].redmine_issue_id = issue_id
+      vim.b[buf].redmine_journal_id = journal_id
       vim.bo[buf].buftype = "acwrite"
       vim.bo[buf].filetype = "redmine-journal"
       vim.bo[buf].swapfile = false
