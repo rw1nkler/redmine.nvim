@@ -125,11 +125,18 @@ Issue buffer:
     S      send draft (with confirmation)
     e      edit the journal entry under the cursor (if supported)
     D      edit the issue description (with confirmation)
+    ]j     jump to next journal entry
+    [j     jump to previous journal entry
     w      toggle watch
     r      refresh from Redmine
     s      change status
     p      change progress
     q      close
+
+Each journal entry is a fold (standard Vim folding: `za` toggles the one
+under the cursor, `zo`/`zc` open/close it, `zR`/`zM` open/close all),
+collapsing to a one-line summary (date, author, line count). Long text
+also wraps instead of running off-screen.
 
 Draft / journal-edit / description-edit buffers:
 

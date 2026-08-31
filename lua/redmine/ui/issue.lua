@@ -150,6 +150,29 @@ local function set_keymaps(buf, issue_id)
     vim.notify("Redmine: cursor is not on a journal entry", vim.log.levels.INFO)
   end, "Redmine: edit journal")
 
+  map("]j", function()
+    local cur = vim.api.nvim_win_get_cursor(0)[1] - 1
+    for _, r in ipairs(vim.b[buf].redmine_journal_ranges or {}) do
+      if r.start_line > cur then
+        vim.api.nvim_win_set_cursor(0, { r.start_line + 1, 0 })
+        return
+      end
+    end
+    vim.notify("Redmine: no next journal entry", vim.log.levels.INFO)
+  end, "Redmine: jump to next journal entry")
+
+  map("[j", function()
+    local cur = vim.api.nvim_win_get_cursor(0)[1] - 1
+    local ranges = vim.b[buf].redmine_journal_ranges or {}
+    for i = #ranges, 1, -1 do
+      if ranges[i].start_line < cur then
+        vim.api.nvim_win_set_cursor(0, { ranges[i].start_line + 1, 0 })
+        return
+      end
+    end
+    vim.notify("Redmine: no previous journal entry", vim.log.levels.INFO)
+  end, "Redmine: jump to previous journal entry")
+
   map("D", function()
     require("redmine.ui.description").open_edit(issue_id)
   end, "Redmine: edit description")
@@ -220,12 +243,40 @@ function M.open(issue_id)
 
     vim.api.nvim_set_current_buf(buf)
 
+    -- Long descriptions/notes shouldn't require horizontal scrolling.
+    vim.wo.wrap = true
+    vim.wo.linebreak = true
+    vim.wo.breakindent = true
+
+    -- Make each journal entry foldable (za/zo/zc/zM/zR), so a long
+    -- discussion can be collapsed down to one summary line per note.
+    -- Folds are window-local and line numbers shift on every refresh, so
+    -- clear old folds before recreating them from the current ranges.
+    vim.wo.foldmethod = "manual"
+    vim.wo.foldtext = "v:lua.require('redmine.ui.issue')._foldtext()"
+    vim.wo.foldlevel = 99 -- expanded by default (re-applied on every refresh, so a collapsed fold re-expands on r/:RedmineRefresh)
+    pcall(vim.cmd, "normal! zE")
+    for _, r in ipairs(journal_ranges) do
+      vim.cmd(string.format("%d,%dfold", r.start_line + 1, r.end_line + 1))
+    end
+    -- :fold always creates a closed fold regardless of 'foldlevel'; open
+    -- everything back up so entries start expanded, collapsible on demand.
+    pcall(vim.cmd, "normal! zR")
+
     -- Only mark the watched issue as seen once it has actually been fetched
     -- and displayed successfully, per the plan's "what counts as seen".
     if watches.is_watched(issue_id) then
       watches.mark_seen(issue_id, issue.updated_on)
     end
   end)
+end
+
+--- Custom 'foldtext': "<date>  <author>  (N lines)" instead of Vim's
+--- generic "+-- 12 lines: 2026-...---" default.
+function M._foldtext()
+  local first_line = vim.fn.getline(vim.v.foldstart)
+  local count = vim.v.foldend - vim.v.foldstart
+  return string.format("%s  (%d line%s)", first_line, count, count == 1 and "" or "s")
 end
 
 return M
