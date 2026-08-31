@@ -114,6 +114,11 @@ function M.available_columns()
   return names
 end
 
+-- Fixed width of the priority-icon slot before the subject (icon + a
+-- trailing space), reserved whether or not a given issue has an icon, so
+-- "subject" and everything after it always starts at the same column.
+local PRIORITY_ICON_SLOT_WIDTH = 2
+
 local warned_unknown_columns = {}
 
 --- Build the picker line for an issue plus the highlight spans to apply to
@@ -142,15 +147,22 @@ function M.issue_entry(issue, opts)
       if name == "subject" then
         -- Notable priorities (config.priority_icons) get a colored icon
         -- right before the title, instead of a separate priority column.
+        -- The slot is always PRIORITY_ICON_SLOT_WIDTH wide -- filled with
+        -- spaces when there's no icon -- so every column after "subject"
+        -- still lines up whether or not this particular issue has one.
         local icon = M.priority_icon(issue.priority)
+        local icon_text = icon or ""
+        local icon_start = offset
+        append(icon_text)
         if icon then
-          local icon_start = offset
-          append(icon)
           local hl_group = M.priority_highlight(issue.priority)
           if hl_group then
             table.insert(highlights, { { icon_start, offset }, hl_group })
           end
-          append(" ")
+        end
+        local pad = PRIORITY_ICON_SLOT_WIDTH - vim.fn.strdisplaywidth(icon_text)
+        if pad > 0 then
+          append(string.rep(" ", pad))
         end
       end
 
