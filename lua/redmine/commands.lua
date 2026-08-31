@@ -42,18 +42,24 @@ local function show_issues(issues, prompt)
 end
 
 local function show_project_issues_with_grouping(issues, prompt)
-  vim.ui.select(GROUP_CHOICES, { prompt = "Group by?" }, function(choice)
-    if not choice or choice == "None" then
-      show_issues(issues, prompt)
-      return
-    end
-    picker.pick_grouped(issues, GROUP_FIELD[choice], {
-      on_select = open_issue,
-      on_watch_toggle = function(issue)
-        watched.toggle(issue.id)
-      end,
-    })
-  end)
+  picker.pick(GROUP_CHOICES, {
+    prompt = "Group by?",
+    format_item = function(c)
+      return c
+    end,
+    on_select = function(choice)
+      if not choice or choice == "None" then
+        show_issues(issues, prompt)
+        return
+      end
+      picker.pick_grouped(issues, GROUP_FIELD[choice], {
+        on_select = open_issue,
+        on_watch_toggle = function(issue)
+          watched.toggle(issue.id)
+        end,
+      })
+    end,
+  })
 end
 
 function M.my_issues()
@@ -102,12 +108,12 @@ function M.search()
 end
 
 local function project_submenu(project)
-  vim.ui.select({ "My open issues", "All open issues", "Recently updated", "Search" }, {
+  picker.pick({ "My open issues", "All open issues", "Recently updated", "Search" }, {
     prompt = project.name,
-  }, function(choice)
-    if not choice then
-      return
-    end
+    format_item = function(c)
+      return c
+    end,
+    on_select = function(choice)
     with_client(function(client)
       if choice == "My open issues" then
         issues_api.list(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", limit = 100 }, function(result)
@@ -136,7 +142,8 @@ local function project_submenu(project)
         end)
       end
     end)
-  end)
+    end,
+  })
 end
 
 function M.project()
@@ -175,19 +182,23 @@ end
 
 --- :Redmine -- the main entry point.
 function M.main()
-  vim.ui.select({ "My open issues", "Watched issues", "Recently updated", "Project..." }, {
+  picker.pick({ "My open issues", "Watched issues", "Recently updated", "Project..." }, {
     prompt = "Redmine",
-  }, function(choice)
-    if choice == "My open issues" then
-      M.my_issues()
-    elseif choice == "Watched issues" then
-      M.watched()
-    elseif choice == "Recently updated" then
-      M.recent()
-    elseif choice == "Project..." then
-      M.project()
-    end
-  end)
+    format_item = function(c)
+      return c
+    end,
+    on_select = function(choice)
+      if choice == "My open issues" then
+        M.my_issues()
+      elseif choice == "Watched issues" then
+        M.watched()
+      elseif choice == "Recently updated" then
+        M.recent()
+      elseif choice == "Project..." then
+        M.project()
+      end
+    end,
+  })
 end
 
 local function current_issue_id()
