@@ -192,7 +192,9 @@ function M.open(issue_id)
     local issue = result.issue
     local buf = find_existing_buf(issue_id)
     if not buf then
-      buf = vim.api.nvim_create_buf(false, true)
+      -- listed=true so tabline plugins (barbar, etc.) show it as a tab,
+      -- like the note/journal/description buffers already do.
+      buf = vim.api.nvim_create_buf(true, false)
       vim.bo[buf].buftype = "nofile"
       vim.bo[buf].swapfile = false
       vim.bo[buf].filetype = "redmine-issue"
