@@ -53,7 +53,7 @@ require("redmine").setup({
   -- rows are multi-column and a side-by-side preview crushes them.
   -- preview_height is the fraction of height given to the preview pane.
   preview = false,
-  preview_height = 0.4,
+  preview_height = 0.25,
 
   -- Columns shown for each issue in pickers, in order. Pick any subset of:
   --   id, subject, status, tracker, priority, category, milestone, project,
