@@ -49,7 +49,33 @@ require("redmine").setup({
   --   due_date, start_date
   -- An unknown name is skipped with a one-time warning rather than erroring.
   issue_columns = { "id", "subject", "status", "assignee", "progress", "updated" },
+
+  -- Icon shown before the status name, keyed by exact status name on your
+  -- instance. Anything not listed falls back to status_icon_open/closed
+  -- based on issue.status.is_closed.
+  status_icons = {
+    ["New"] = "◆", ["In Progress"] = "◐", ["Feedback"] = "◔",
+    ["Resolved"] = "◒", ["Closed"] = "●", ["Rejected"] = "✕",
+  },
+  status_icon_open = "◇",
+  status_icon_closed = "●",
+
+  -- Highlight group applied to the "priority" column's text, keyed by
+  -- exact priority name. Point at any highlight group, or override the
+  -- default RedminePriority* groups' colors directly (see below).
+  priority_highlights = {
+    Low = "RedminePriorityLow", Normal = "RedminePriorityNormal",
+    High = "RedminePriorityHigh", Urgent = "RedminePriorityUrgent",
+    Immediate = "RedminePriorityImmediate",
+  },
 })
+```
+
+Status icons and priority colors only render in the Telescope picker (colored spans require Telescope's entry highlighting; the `vim.ui.select` fallback shows the icon but not the color). Customize colors without touching Lua config by overriding the highlight groups directly, e.g. in your colorscheme setup:
+
+```lua
+vim.api.nvim_set_hl(0, "RedminePriorityHigh", { fg = "#ff8800", bold = true })
+vim.api.nvim_set_hl(0, "RedminePriorityUrgent", { fg = "#ff0000", bold = true })
 ```
 
 Credentials are never stored in plugin config files or logged. Local

@@ -15,6 +15,29 @@ function M.updated_marker()
   return cfg.updated_indicator_fallback
 end
 
+--- Icon shown next to the status name, from config.status_icons (keyed by
+--- exact status name) with a fallback based on issue.status.is_closed.
+function M.status_icon(status)
+  if not status then
+    return "?"
+  end
+  local cfg = config.get()
+  local icon = cfg.status_icons[status.name]
+  if icon then
+    return icon
+  end
+  return status.is_closed and cfg.status_icon_closed or cfg.status_icon_open
+end
+
+--- Highlight group for a priority name, from config.priority_highlights.
+--- Returns nil (no highlight) for an unrecognized priority.
+function M.priority_highlight(priority)
+  if not priority then
+    return nil
+  end
+  return config.get().priority_highlights[priority.name]
+end
+
 local function named(field)
   return function(issue)
     local v = issue[field]
@@ -38,13 +61,25 @@ end
 
 --- Every field the picker line can show, keyed by the name used in
 --- config.issue_columns. `width` is the column's minimum display width;
---- `get(issue)` returns its text.
+--- `get(issue)` returns its text; `highlight(issue)` (optional) returns a
+--- highlight group to apply to just this column's text.
 M.COLUMNS = {
   id = { width = 7, get = function(issue) return "#" .. tostring(issue.id) end },
   subject = { width = 50, get = function(issue) return (issue.subject or ""):sub(1, 50) end },
-  status = { width = 14, get = named("status") },
+  status = {
+    width = 16,
+    get = function(issue)
+      return M.status_icon(issue.status) .. " " .. (issue.status and issue.status.name or "?")
+    end,
+  },
   tracker = { width = 10, get = named("tracker") },
-  priority = { width = 10, get = named("priority") },
+  priority = {
+    width = 10,
+    get = named("priority"),
+    highlight = function(issue)
+      return M.priority_highlight(issue.priority)
+    end,
+  },
   category = { width = 16, get = named("category") },
   project = { width = 22, get = named("project") },
   assignee = { width = 16, get = function(issue) return issue.assigned_to and issue.assigned_to.name or "(none)" end },
@@ -68,18 +103,37 @@ end
 
 local warned_unknown_columns = {}
 
---- One-line summary of an issue for pickers and lists. Columns and their
---- order come from config.issue_columns; unknown names are skipped with a
---- one-time warning rather than erroring.
+--- Build the picker line for an issue plus the highlight spans to apply to
+--- it (currently: priority text colored by config.priority_highlights).
+--- Returns (line: string, highlights: { {{start_col, end_col}, hl_group} }).
 --- opts.updated: mark with the "updated" indicator (watched issues view).
-function M.issue_line(issue, opts)
+function M.issue_entry(issue, opts)
   opts = opts or {}
 
   local parts = {}
-  for _, name in ipairs(config.get().issue_columns) do
+  local highlights = {}
+  local offset = 0 -- byte column of the next character to be appended
+
+  local function append(text)
+    table.insert(parts, text)
+    offset = offset + #text
+  end
+
+  for i, name in ipairs(config.get().issue_columns) do
     local col = M.COLUMNS[name]
     if col then
-      table.insert(parts, string.format("%-" .. col.width .. "s", col.get(issue)))
+      if i > 1 then
+        append(" ")
+      end
+      local text = col.get(issue) or ""
+      local padded = string.format("%-" .. col.width .. "s", text)
+      if col.highlight then
+        local hl_group = col.highlight(issue)
+        if hl_group then
+          table.insert(highlights, { { offset, offset + #text }, hl_group })
+        end
+      end
+      append(padded)
     elseif not warned_unknown_columns[name] then
       warned_unknown_columns[name] = true
       vim.notify(
@@ -101,10 +155,17 @@ function M.issue_line(issue, opts)
     table.insert(suffix, config.get().draft_indicator)
   end
   if #suffix > 0 then
-    table.insert(parts, table.concat(suffix, " "))
+    append(" ")
+    append(table.concat(suffix, " "))
   end
 
-  return table.concat(parts, " ")
+  return table.concat(parts), highlights
+end
+
+--- Plain-string version of issue_entry, for callers that don't render
+--- highlights (native vim.ui.select fallback).
+function M.issue_line(issue, opts)
+  return (M.issue_entry(issue, opts))
 end
 
 local GROUP_FIELD_LABEL = {

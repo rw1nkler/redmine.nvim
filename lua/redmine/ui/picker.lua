@@ -21,6 +21,9 @@ end
 
 --- opts = {
 ---   prompt, format_item(item) -> string, ordinal(item) -> string (optional),
+---   format_entry(item) -> (string, highlights) (optional; takes priority
+---     over format_item when set, and enables colored spans -- see
+---     redmine.ui.format.issue_entry for the highlights shape),
 ---   on_select(item), extra_mappings = { [key] = fn(item) } (telescope only),
 --- }
 local function pick_generic_with_telescope(items, opts)
@@ -36,6 +39,16 @@ local function pick_generic_with_telescope(items, opts)
       finder = finders.new_table({
         results = items,
         entry_maker = function(item)
+          if opts.format_entry then
+            local line, highlights = opts.format_entry(item)
+            return {
+              value = item,
+              display = function(_entry)
+                return line, highlights
+              end,
+              ordinal = opts.ordinal and opts.ordinal(item) or line,
+            }
+          end
           local display = opts.format_item(item)
           return {
             value = item,
@@ -102,6 +115,9 @@ function M.pick_issues(issues, opts)
     empty_message = "Redmine: no matching issues",
     format_item = function(issue)
       return format.issue_line(issue, opts)
+    end,
+    format_entry = function(issue)
+      return format.issue_entry(issue, opts)
     end,
     ordinal = function(issue)
       return string.format("#%s %s", issue.id, issue.subject or "")
@@ -212,9 +228,12 @@ function M.live_search_issues(opts)
   local action_state = require("telescope.actions.state")
 
   local entry_maker = function(issue)
+    local line, highlights = format.issue_entry(issue, opts)
     return {
       value = issue,
-      display = format.issue_line(issue, opts),
+      display = function(_entry)
+        return line, highlights
+      end,
       ordinal = string.format("#%s %s", issue.id, issue.subject or ""),
     }
   end
