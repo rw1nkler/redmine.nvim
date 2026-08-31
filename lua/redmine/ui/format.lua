@@ -253,4 +253,62 @@ function M.group_issues(issues, group_by)
   return groups, order
 end
 
+-- Sentinel that sorts after any real value, so issues missing a field
+-- (no assignee, no category, ...) land at the end instead of first.
+local SORT_LAST = "\255\255\255\255"
+
+--- Fields the issue picker can sort by: label for the "Sort by" menu,
+--- key(issue) returning a comparable value, and a sensible default
+--- direction (dates/progress descend by default -- newest/most-complete
+--- first -- everything else ascends).
+M.SORT_FIELDS = {
+  { field = "id", label = "ID", direction = "asc", key = function(i) return i.id or 0 end },
+  { field = "subject", label = "Subject", direction = "asc", key = function(i) return (i.subject or ""):lower() end },
+  { field = "status", label = "Status", direction = "asc", key = function(i) return i.status and i.status.name or SORT_LAST end },
+  -- Redmine returns priorities id-ordered from lowest to highest severity
+  -- in a default install, so the raw id is a reasonable severity proxy
+  -- without an extra API call to fetch the enumeration's actual order.
+  { field = "priority", label = "Priority", direction = "desc", key = function(i) return i.priority and i.priority.id or 0 end },
+  { field = "assignee", label = "Assignee", direction = "asc", key = function(i) return i.assigned_to and i.assigned_to.name:lower() or SORT_LAST end },
+  { field = "category", label = "Category", direction = "asc", key = function(i) return i.category and i.category.name:lower() or SORT_LAST end },
+  { field = "tracker", label = "Tracker", direction = "asc", key = function(i) return i.tracker and i.tracker.name or SORT_LAST end },
+  { field = "milestone", label = "Milestone", direction = "asc", key = function(i) return i.fixed_version and i.fixed_version.name:lower() or SORT_LAST end },
+  { field = "progress", label = "Progress", direction = "desc", key = function(i) return i.done_ratio or 0 end },
+  { field = "updated", label = "Updated", direction = "desc", key = function(i) return i.updated_on or "" end },
+  { field = "created", label = "Created", direction = "desc", key = function(i) return i.created_on or "" end },
+}
+
+local SORT_FIELDS_BY_NAME = {}
+for _, f in ipairs(M.SORT_FIELDS) do
+  SORT_FIELDS_BY_NAME[f.field] = f
+end
+
+--- Sort issues in-memory by one of M.SORT_FIELDS' `field` names. Returns a
+--- new array (the input is left untouched); ties keep their original
+--- relative order (stable) by falling back to issue id.
+function M.sort_issues(issues, field, direction)
+  local spec = SORT_FIELDS_BY_NAME[field]
+  if not spec then
+    return issues
+  end
+  direction = direction or spec.direction
+
+  local sorted = {}
+  for _, issue in ipairs(issues) do
+    table.insert(sorted, issue)
+  end
+
+  table.sort(sorted, function(a, b)
+    local ka, kb = spec.key(a), spec.key(b)
+    if ka == kb then
+      return (a.id or 0) < (b.id or 0)
+    end
+    if direction == "desc" then
+      return ka > kb
+    end
+    return ka < kb
+  end)
+  return sorted
+end
+
 return M

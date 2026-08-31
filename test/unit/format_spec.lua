@@ -134,4 +134,55 @@ describe("redmine.ui.format", function()
     assert.truthy(icon_hl)
     assert.truthy(status_hl)
   end)
+
+  it("sorts issues by assignee name, missing assignees last", function()
+    local issues = {
+      { id = 1, assigned_to = { name = "Carol" } },
+      { id = 2, assigned_to = { name = "Alice" } },
+      { id = 3 }, -- unassigned
+      { id = 4, assigned_to = { name = "Bob" } },
+    }
+    local sorted = format.sort_issues(issues, "assignee", "asc")
+    local ids = vim.tbl_map(function(i) return i.id end, sorted)
+    assert.same({ 2, 4, 1, 3 }, ids)
+  end)
+
+  it("sorts issues by category name, missing categories last", function()
+    local issues = {
+      { id = 1, category = { name = "Payments" } },
+      { id = 2 },
+      { id = 3, category = { name = "Authentication" } },
+    }
+    local sorted = format.sort_issues(issues, "category", "asc")
+    local ids = vim.tbl_map(function(i) return i.id end, sorted)
+    assert.same({ 3, 1, 2 }, ids)
+  end)
+
+  it("sorts numerically by progress, descending by default", function()
+    local issues = {
+      { id = 1, done_ratio = 20 },
+      { id = 2, done_ratio = 80 },
+      { id = 3, done_ratio = 50 },
+    }
+    local sorted = format.sort_issues(issues, "progress")
+    local ids = vim.tbl_map(function(i) return i.id end, sorted)
+    assert.same({ 2, 3, 1 }, ids)
+  end)
+
+  it("does not mutate the input array", function()
+    local issues = { { id = 2 }, { id = 1 } }
+    local sorted = format.sort_issues(issues, "id", "asc")
+    assert.same({ 2, 1 }, vim.tbl_map(function(i) return i.id end, issues))
+    assert.same({ 1, 2 }, vim.tbl_map(function(i) return i.id end, sorted))
+  end)
+
+  it("breaks ties by id for a stable-feeling sort", function()
+    local issues = {
+      { id = 5, status = { name = "New" } },
+      { id = 3, status = { name = "New" } },
+      { id = 9, status = { name = "New" } },
+    }
+    local sorted = format.sort_issues(issues, "status", "asc")
+    assert.same({ 3, 5, 9 }, vim.tbl_map(function(i) return i.id end, sorted))
+  end)
 end)

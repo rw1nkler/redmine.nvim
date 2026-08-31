@@ -123,6 +123,11 @@ submenu, "Group by?", category list, ...):
            issue list back to the category picker, or from a project's
            submenu back to the project list -- all the way up to the
            main :Redmine menu if that's where you started
+    s      (issue lists only, normal mode; Telescope only) sort by
+           id/subject/status/priority/assignee/category/tracker/
+           milestone/progress/updated/created, in-memory, no re-fetch --
+           reopens the same list resorted; "-" from the sort menu cancels
+           back to the original (unsorted) order
     q      close
 
 Issue buffer:

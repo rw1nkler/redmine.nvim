@@ -28,6 +28,8 @@ end
 ---   on_back() (Telescope only: "-" in normal mode closes this picker and
 ---     calls on_back(), e.g. to return to whatever picker opened it --
 ---     fires regardless of whether anything is currently selected/matched),
+---   on_sort() (Telescope only: "s" in normal mode closes this picker and
+---     calls on_sort(); same always-fires semantics as on_back),
 --- }
 local function pick_generic_with_telescope(items, opts)
   local pickers = require("telescope.pickers")
@@ -83,6 +85,12 @@ local function pick_generic_with_telescope(items, opts)
             opts.on_back()
           end)
         end
+        if opts.on_sort then
+          map("n", "s", function()
+            actions.close(prompt_bufnr)
+            opts.on_sort()
+          end)
+        end
         return true
       end,
     })
@@ -120,9 +128,28 @@ end
 ---   prompt, on_select(issue), on_watch_toggle(issue), updated = bool,
 ---   on_back() (Telescope only: "-" in normal mode returns to whatever
 ---     picker opened this one, e.g. the category list or a submenu),
+---   sortable = true by default (Telescope only): "s" opens a "Sort by"
+---     menu (see redmine.ui.format.SORT_FIELDS) and reopens this same
+---     list re-sorted, in-memory, no re-fetch. Set false to disable.
 --- }
 function M.pick_issues(issues, opts)
   opts = opts or {}
+
+  local function open_sort_menu()
+    M.pick(format.SORT_FIELDS, {
+      prompt = "Sort by",
+      format_item = function(f)
+        return f.label
+      end,
+      on_select = function(field_spec)
+        M.pick_issues(format.sort_issues(issues, field_spec.field, field_spec.direction), opts)
+      end,
+      on_back = function()
+        M.pick_issues(issues, opts)
+      end,
+    })
+  end
+
   M.pick(issues, {
     prompt = opts.prompt or "Redmine Issues",
     empty_message = "Redmine: no matching issues",
@@ -137,6 +164,7 @@ function M.pick_issues(issues, opts)
     end,
     on_select = opts.on_select,
     on_back = opts.on_back,
+    on_sort = opts.sortable ~= false and open_sort_menu or nil,
     extra_mappings = opts.on_watch_toggle and { w = opts.on_watch_toggle } or nil,
   })
 end
