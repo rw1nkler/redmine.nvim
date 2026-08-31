@@ -36,6 +36,21 @@ local function build_previewer(preview_lines_fn)
   })
 end
 
+--- Extra picker options to merge in only when a previewer is actually
+--- attached. Our rows are wide (several columns), and Telescope's default
+--- horizontal layout gives the preview ~50% of the width, crushing the
+--- list -- so switch to a vertical split instead: the list keeps the
+--- full terminal width, and the preview sits below it.
+local function layout_opts_for(previewer)
+  if not previewer then
+    return {}
+  end
+  return {
+    layout_strategy = "vertical",
+    layout_config = { preview_height = config.get().preview_height, width = 0.95, height = 0.95 },
+  }
+end
+
 --- opts = {
 ---   prompt, format_item(item) -> string, ordinal(item) -> string (optional),
 ---   format_entry(item) -> (string, highlights) (optional; takes priority
@@ -58,8 +73,10 @@ local function pick_generic_with_telescope(items, opts)
   local actions = require("telescope.actions")
   local action_state = require("telescope.actions.state")
 
+  local previewer = build_previewer(opts.preview_lines)
+
   pickers
-    .new({}, {
+    .new({}, vim.tbl_extend("force", {
       prompt_title = opts.prompt or "Redmine",
       finder = finders.new_table({
         results = items,
@@ -83,7 +100,8 @@ local function pick_generic_with_telescope(items, opts)
         end,
       }),
       sorter = conf.generic_sorter({}),
-      previewer = build_previewer(opts.preview_lines),
+      previewer = previewer,
+    }, layout_opts_for(previewer), {
       attach_mappings = function(prompt_bufnr, map)
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()
@@ -114,7 +132,7 @@ local function pick_generic_with_telescope(items, opts)
         end
         return true
       end,
-    })
+    }))
     :find()
 end
 
@@ -363,12 +381,15 @@ function M.live_search_issues(opts)
   end
   function LiveFinder:close() end
 
+  local previewer = build_previewer(format.issue_preview_lines)
+
   pickers
-    .new({}, {
+    .new({}, vim.tbl_extend("force", {
       prompt_title = opts.prompt or "Search Redmine Issues",
       finder = setmetatable({}, LiveFinder),
       sorter = sorters.empty(),
-      previewer = build_previewer(format.issue_preview_lines),
+      previewer = previewer,
+    }, layout_opts_for(previewer), {
       attach_mappings = function(prompt_bufnr, map)
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()
@@ -393,7 +414,7 @@ function M.live_search_issues(opts)
         end
         return true
       end,
-    })
+    }))
     :find()
 end
 

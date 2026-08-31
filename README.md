@@ -47,7 +47,13 @@ require("redmine").setup({
   -- pane (description + key metadata) for the highlighted entry. Uses
   -- data already present in the list response, so no extra request per
   -- entry. Toggle visibility per-session with Telescope's own <C-_>.
+  --
+  -- Uses a vertical split (list on top at full terminal width, preview
+  -- below) rather than Telescope's default horizontal split, since our
+  -- rows are multi-column and a side-by-side preview crushes them.
+  -- preview_height is the fraction of height given to the preview pane.
   preview = false,
+  preview_height = 0.4,
 
   -- Columns shown for each issue in pickers, in order. Pick any subset of:
   --   id, subject, status, tracker, priority, category, milestone, project,

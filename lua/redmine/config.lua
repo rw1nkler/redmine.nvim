@@ -18,6 +18,12 @@ local defaults = {
   -- per-session with Telescope's own <C-_> once enabled.
   preview = false,
 
+  -- Fraction of height given to the preview pane when preview is on.
+  -- Uses a vertical split (list on top, full terminal width, preview
+  -- below) rather than Telescope's default horizontal split, since our
+  -- rows are multi-column and a side-by-side preview would crush them.
+  preview_height = 0.4,
+
   -- Capture every REST API call (method/path/status/timing/response body
   -- preview -- never credentials) for :RedmineLog. Can also be toggled at
   -- runtime with :RedmineDebug.
