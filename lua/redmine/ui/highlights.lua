@@ -28,6 +28,9 @@ function M.setup()
   vim.api.nvim_set_hl(0, "RedmineRule", { default = true, link = "Comment" })
   vim.api.nvim_set_hl(0, "RedmineFieldLabel", { default = true, link = "Label" })
   vim.api.nvim_set_hl(0, "RedmineSectionHeader", { default = true, link = "Title" })
+  -- Whole-line background tint behind each journal entry's header, so it
+  -- reads as a distinct "title bar" for the note, not just plain text.
+  vim.api.nvim_set_hl(0, "RedmineJournalTitle", { default = true, link = "CursorLine" })
   vim.api.nvim_set_hl(0, "RedmineJournalDate", { default = true, link = "Comment" })
   -- `link` alone ignores extra attributes like bold, so resolve
   -- Identifier's color and bake bold into a standalone group -- the
