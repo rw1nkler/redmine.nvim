@@ -30,7 +30,15 @@ function M.setup()
   vim.api.nvim_set_hl(0, "RedmineSectionHeader", { default = true, link = "Title" })
   -- Whole-line background tint behind each journal entry's header, so it
   -- reads as a distinct "title bar" for the note, not just plain text.
-  vim.api.nvim_set_hl(0, "RedmineJournalTitle", { default = true, link = "CursorLine" })
+  -- Deliberately avoids any group Neovim itself repaints reactively
+  -- (CursorLine on the cursor row, Visual on a selection, Search/
+  -- IncSearch on matches, ...) since those would visually collide with
+  -- our static marker the moment the cursor/selection/search lands on
+  -- that line. Also avoids Folded/ColorColumn, which are a neutral dark
+  -- gray in many colorschemes and easily confused with a collapsed
+  -- fold's own tint at a glance. DiffChange never fires outside actual
+  -- diff mode, so in this buffer it's effectively a stable, static color.
+  vim.api.nvim_set_hl(0, "RedmineJournalTitle", { default = true, link = "DiffChange" })
   vim.api.nvim_set_hl(0, "RedmineJournalDate", { default = true, link = "Comment" })
   -- `link` alone ignores extra attributes like bold, so resolve
   -- Identifier's color and bake bold into a standalone group -- the
