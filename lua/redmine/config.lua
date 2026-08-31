@@ -19,11 +19,20 @@ local defaults = {
   issue_columns = { "id", "subject", "status", "assignee", "progress", "updated" },
 
   -- Highlight group applied to the status name (the "status" column),
-  -- keyed by the exact status name on your Redmine instance. Anything not
-  -- listed falls back to status_highlight_open / status_highlight_closed
-  -- based on issue.status.is_closed. See RedmineStatus* groups in
+  -- keyed by the exact status name on your Redmine instance. A status
+  -- name not listed here falls back to status_highlight_open / _closed
+  -- based on issue.status.is_closed, so a custom workflow status still
+  -- gets a sensible (if less specific) color automatically. Override or
+  -- add entries for your own status names; see RedmineStatus* groups in
   -- lua/redmine/ui/highlights.lua for the default colors.
-  status_highlights = {},
+  status_highlights = {
+    New = "RedmineStatusNew",
+    ["In Progress"] = "RedmineStatusInProgress",
+    Feedback = "RedmineStatusFeedback",
+    Resolved = "RedmineStatusResolved",
+    Closed = "RedmineStatusClosedDone",
+    Rejected = "RedmineStatusRejected",
+  },
   status_highlight_open = "RedmineStatusOpen",
   status_highlight_closed = "RedmineStatusClosed",
 

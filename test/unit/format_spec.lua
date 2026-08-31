@@ -66,8 +66,37 @@ describe("redmine.ui.format", function()
     assert.truthy(vim.tbl_contains(cols, "category"))
   end)
 
-  it("colors the status column and adds no icon for a plain-priority issue", function()
-    local line, hl = format.issue_entry({
+  it("gives distinct default highlight groups to different status names", function()
+    local function status_hl_for(name, is_closed)
+      local _, hl = format.issue_entry({ id = 1, subject = "x", status = { name = name, is_closed = is_closed } })
+      return hl[1] and hl[1][2]
+    end
+
+    local new_hl = status_hl_for("New", false)
+    local in_progress_hl = status_hl_for("In Progress", false)
+    local feedback_hl = status_hl_for("Feedback", false)
+    local resolved_hl = status_hl_for("Resolved", false)
+
+    assert.equals("RedmineStatusNew", new_hl)
+    assert.equals("RedmineStatusInProgress", in_progress_hl)
+    assert.equals("RedmineStatusFeedback", feedback_hl)
+    assert.equals("RedmineStatusResolved", resolved_hl)
+
+    -- The whole point: these must NOT all collapse to the same group.
+    local seen = {}
+    for _, hl in ipairs({ new_hl, in_progress_hl, feedback_hl, resolved_hl }) do
+      assert.is_nil(seen[hl])
+      seen[hl] = true
+    end
+  end)
+
+  it("falls back to open/closed highlight for an unrecognized status name", function()
+    local _, hl = format.issue_entry({ id = 1, subject = "x", status = { name = "Custom Workflow State", is_closed = false } })
+    assert.equals("RedmineStatusOpen", hl[1][2])
+  end)
+
+  it("adds no priority icon for a Normal-priority issue", function()
+    local line = format.issue_entry({
       id = 1,
       subject = "Just a normal issue",
       status = { name = "New", is_closed = false },
@@ -75,15 +104,6 @@ describe("redmine.ui.format", function()
     })
     assert.is_nil(line:find("\226\150\189", 1, true)) -- no ▽ (U+25BD)
     assert.is_nil(line:find("\226\150\179", 1, true)) -- no △ (U+25B3)
-    local status_hl = nil
-    for _, h in ipairs(hl) do
-      if h[2] == "RedmineStatusOpen" then
-        status_hl = h
-      end
-    end
-    assert.truthy(status_hl)
-    local s, e = status_hl[1][1], status_hl[1][2]
-    assert.equals("New", line:sub(s + 1, e))
   end)
 
   it("adds a colored icon before the subject for a notable priority", function()
@@ -98,7 +118,7 @@ describe("redmine.ui.format", function()
     for _, h in ipairs(hl) do
       if h[2] == "RedminePriorityHigh" then
         icon_hl = h
-      elseif h[2] == "RedmineStatusClosed" then
+      elseif h[2] == "RedmineStatusClosedDone" then
         status_hl = h
       end
     end
