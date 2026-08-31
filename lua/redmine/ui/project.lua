@@ -4,7 +4,9 @@ local picker = require("redmine.ui.picker")
 
 local M = {}
 
-function M.select(callback)
+--- opts = { on_back() } -- e.g. return to the main :Redmine menu.
+function M.select(callback, opts)
+  opts = opts or {}
   local client, err = redmine.get_client()
   if not client then
     vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
@@ -26,6 +28,7 @@ function M.select(callback)
         return p.name .. " " .. (p.identifier or "")
       end,
       on_select = callback,
+      on_back = opts.on_back,
     })
   end)
 end

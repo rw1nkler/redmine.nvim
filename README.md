@@ -114,10 +114,15 @@ issue or journal content.
 
 ## Keymaps
 
-Issue picker:
+Issue picker (and every other multi-step picker: project list, project
+submenu, "Group by?", category list, ...):
 
-    <CR>   open issue
+    <CR>   open issue / select
     w      watch/unwatch (Telescope picker only)
+    -      go back one level (normal mode; Telescope only), e.g. from an
+           issue list back to the category picker, or from a project's
+           submenu back to the project list -- all the way up to the
+           main :Redmine menu if that's where you started
     q      close
 
 Issue buffer:

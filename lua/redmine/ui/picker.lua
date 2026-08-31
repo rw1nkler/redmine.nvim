@@ -25,6 +25,9 @@ end
 ---     over format_item when set, and enables colored spans -- see
 ---     redmine.ui.format.issue_entry for the highlights shape),
 ---   on_select(item), extra_mappings = { [key] = fn(item) } (telescope only),
+---   on_back() (Telescope only: "-" in normal mode closes this picker and
+---     calls on_back(), e.g. to return to whatever picker opened it --
+---     fires regardless of whether anything is currently selected/matched),
 --- }
 local function pick_generic_with_telescope(items, opts)
   local pickers = require("telescope.pickers")
@@ -74,6 +77,12 @@ local function pick_generic_with_telescope(items, opts)
             end
           end)
         end
+        if opts.on_back then
+          map("n", "-", function()
+            actions.close(prompt_bufnr)
+            opts.on_back()
+          end)
+        end
         return true
       end,
     })
@@ -107,7 +116,11 @@ function M.pick(items, opts)
   end
 end
 
---- opts = { prompt, on_select(issue), on_watch_toggle(issue), updated = bool }
+--- opts = {
+---   prompt, on_select(issue), on_watch_toggle(issue), updated = bool,
+---   on_back() (Telescope only: "-" in normal mode returns to whatever
+---     picker opened this one, e.g. the category list or a submenu),
+--- }
 function M.pick_issues(issues, opts)
   opts = opts or {}
   M.pick(issues, {
@@ -123,6 +136,7 @@ function M.pick_issues(issues, opts)
       return string.format("#%s %s", issue.id, issue.subject or "")
     end,
     on_select = opts.on_select,
+    on_back = opts.on_back,
     extra_mappings = opts.on_watch_toggle and { w = opts.on_watch_toggle } or nil,
   })
 end
@@ -191,7 +205,7 @@ end
 --- Live issue search, Telescope-only: the query is typed directly into the
 --- Telescope prompt and results update as Redmine is queried (like
 --- live_grep), rather than a separate vim.ui.input step before a picker.
---- opts = { prompt, project_id, on_select(issue), on_watch_toggle(issue) }
+--- opts = { prompt, project_id, on_select(issue), on_watch_toggle(issue), on_back() }
 function M.live_search_issues(opts)
   opts = opts or {}
 
@@ -276,6 +290,12 @@ function M.live_search_issues(opts)
             end
           end)
         end
+        if opts.on_back then
+          map("n", "-", function()
+            actions.close(prompt_bufnr)
+            opts.on_back()
+          end)
+        end
         return true
       end,
     })
@@ -285,6 +305,10 @@ end
 --- Two-step grouped picker: choose a group, then choose an issue within it.
 --- Both steps go through Telescope. Kept intentionally simple (per the
 --- implementation plan) rather than building a custom hierarchical widget.
+--- opts.on_back, if given, is wired to the *category list* step (so "-"
+--- there returns to whatever opened the grouped picker, e.g. a "Group
+--- by?" choice); the issues-within-a-category step's "-" always goes back
+--- to the category list itself, regardless of opts.on_back.
 function M.pick_grouped(issues, group_by, opts)
   opts = opts or {}
   local groups, order = format.group_issues(issues, group_by)
@@ -299,9 +323,13 @@ function M.pick_grouped(issues, group_by, opts)
     format_item = function(g)
       return string.format("%s (%d)", g.name, g.count)
     end,
+    on_back = opts.on_back,
     on_select = function(choice)
       M.pick_issues(groups[choice.name], vim.tbl_extend("force", opts, {
         prompt = choice.name,
+        on_back = function()
+          M.pick_grouped(issues, group_by, opts)
+        end,
       }))
     end,
   })

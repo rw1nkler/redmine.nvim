@@ -32,25 +32,29 @@ local function open_issue(issue)
   require("redmine.ui.issue").open(issue.id)
 end
 
-local function show_issues(issues, prompt)
+--- opts.on_back, if given, wires "-" to return to whatever picker/menu
+--- opened this list of issues.
+local function show_issues(issues, prompt, on_back)
   picker.pick_issues(issues, {
     prompt = prompt,
     on_select = open_issue,
     on_watch_toggle = function(issue)
       watched.toggle(issue.id)
     end,
+    on_back = on_back,
   })
 end
 
-local function show_project_issues_with_grouping(issues, prompt)
+local function show_project_issues_with_grouping(issues, prompt, on_back)
   picker.pick(GROUP_CHOICES, {
     prompt = "Group by?",
     format_item = function(c)
       return c
     end,
+    on_back = on_back,
     on_select = function(choice)
       if not choice or choice == "None" then
-        show_issues(issues, prompt)
+        show_issues(issues, prompt, on_back)
         return
       end
       picker.pick_grouped(issues, GROUP_FIELD[choice], {
@@ -58,69 +62,85 @@ local function show_project_issues_with_grouping(issues, prompt)
         on_watch_toggle = function(issue)
           watched.toggle(issue.id)
         end,
+        -- "-" from the category list must return to the "Group by?"
+        -- prompt (one level up), not skip straight past it to whatever
+        -- opened this whole grouped view.
+        on_back = function()
+          show_project_issues_with_grouping(issues, prompt, on_back)
+        end,
       })
     end,
   })
 end
 
-function M.my_issues()
+--- on_back, if given, wires "-" in the results picker back to whatever
+--- opened this view (e.g. the main :Redmine menu).
+function M.my_issues(on_back)
   with_client(function(client)
     issues_api.list(client, { assigned_to_id = "me", status_id = "open", limit = 100, sort = "updated_on:desc" }, function(result)
       if not result.ok then
         vim.notify("Redmine: failed to fetch your issues", vim.log.levels.ERROR)
         return
       end
-      show_issues(result.issues, "My Open Issues")
+      show_issues(result.issues, "My Open Issues", on_back)
     end)
   end)
 end
 
-function M.watched()
-  watched.open()
+function M.watched(on_back)
+  watched.open({ on_back = on_back })
 end
 
-function M.recent()
+function M.recent(on_back)
   with_client(function(client)
     issues_api.list(client, { status_id = "*", limit = 50, sort = "updated_on:desc" }, function(result)
       if not result.ok then
         vim.notify("Redmine: failed to fetch recent issues", vim.log.levels.ERROR)
         return
       end
-      show_issues(result.issues, "Recently Updated")
+      show_issues(result.issues, "Recently Updated", on_back)
     end)
   end)
 end
 
-function M.search()
+function M.search(on_back)
   picker.live_search_issues({
     prompt = "Search Redmine Issues",
     on_select = open_issue,
     on_watch_toggle = function(issue)
       watched.toggle(issue.id)
     end,
+    on_back = on_back,
   })
 end
 
-local function project_submenu(project)
+--- on_back here means "back to the project list" (or further up, e.g. the
+--- main menu, if that's what was threaded into M.project()).
+local function project_submenu(project, on_back)
+  local function back_to_submenu()
+    project_submenu(project, on_back)
+  end
+
   picker.pick({ "My open issues", "All open issues", "Recently updated", "Search" }, {
     prompt = project.name,
     format_item = function(c)
       return c
     end,
+    on_back = on_back,
     on_select = function(choice)
     with_client(function(client)
       if choice == "My open issues" then
         issues_api.list(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", limit = 100 }, function(result)
           if result.ok then
-            show_issues(result.issues, project.name .. " \u{2014} My Open Issues")
+            show_issues(result.issues, project.name .. " \u{2014} My Open Issues", back_to_submenu)
           end
         end)
       elseif choice == "All open issues" then
-        M.project_open(project)
+        M.project_open(project, back_to_submenu)
       elseif choice == "Recently updated" then
         issues_api.list(client, { project_id = project.id, status_id = "*", sort = "updated_on:desc", limit = 50 }, function(result)
           if result.ok then
-            show_issues(result.issues, project.name .. " \u{2014} Recently Updated")
+            show_issues(result.issues, project.name .. " \u{2014} Recently Updated", back_to_submenu)
           end
         end)
       elseif choice == "Search" then
@@ -131,6 +151,7 @@ local function project_submenu(project)
           on_watch_toggle = function(issue)
             watched.toggle(issue.id)
           end,
+          on_back = back_to_submenu,
         })
       end
     end)
@@ -138,41 +159,50 @@ local function project_submenu(project)
   })
 end
 
-function M.project()
+function M.project(on_back)
   project_ui.select(function(project)
     if project then
-      project_submenu(project)
+      project_submenu(project, function()
+        M.project(on_back)
+      end)
     end
-  end)
+  end, { on_back = on_back })
 end
 
 --- Explicitly fetch and display ALL open issues for a project, handling
 --- Redmine's pagination. Never persisted locally.
-function M.project_open(project)
-  local function fetch(p)
+--- on_back: where "-" from the "Group by?" prompt should return to. When
+--- `project` is nil (:RedmineProjectOpen with no project pre-selected),
+--- that's the project list itself; when called with a project already in
+--- hand (from project_submenu), it's whatever the caller passed in.
+function M.project_open(project, on_back)
+  local function fetch(p, back_to)
     with_client(function(client)
       issues_api.list_all(client, { project_id = p.id, status_id = "open" }, function(result)
         if not result.ok then
           vim.notify("Redmine: failed to fetch open issues", vim.log.levels.ERROR)
           return
         end
-        show_project_issues_with_grouping(result.issues, p.name .. " \u{2014} All Open Issues (" .. result.total_count .. ")")
+        show_project_issues_with_grouping(result.issues, p.name .. " \u{2014} All Open Issues (" .. result.total_count .. ")", back_to)
       end)
     end)
   end
 
   if project then
-    fetch(project)
+    fetch(project, on_back)
   else
     project_ui.select(function(p)
       if p then
-        fetch(p)
+        fetch(p, function()
+          M.project_open(nil, on_back)
+        end)
       end
-    end)
+    end, { on_back = on_back })
   end
 end
 
---- :Redmine -- the main entry point.
+--- :Redmine -- the main entry point. Every view it opens gets "-" wired
+--- back to this menu.
 function M.main()
   picker.pick({ "My open issues", "Watched issues", "Recently updated", "Project..." }, {
     prompt = "Redmine",
@@ -181,13 +211,13 @@ function M.main()
     end,
     on_select = function(choice)
       if choice == "My open issues" then
-        M.my_issues()
+        M.my_issues(M.main)
       elseif choice == "Watched issues" then
-        M.watched()
+        M.watched(M.main)
       elseif choice == "Recently updated" then
-        M.recent()
+        M.recent(M.main)
       elseif choice == "Project..." then
-        M.project()
+        M.project(M.main)
       end
     end,
   })
@@ -312,16 +342,31 @@ function M.log()
 end
 
 local function create_commands()
+  -- nvim_create_user_command invokes its callback with a command-info
+  -- table as the first argument; M.my_issues/watched/project/search/
+  -- recent now take an `on_back` first argument for the "-" back
+  -- navigation, so they're wrapped here to make sure that table is never
+  -- mistaken for an on_back callback.
   local specs = {
     Redmine = M.main,
-    RedmineMyIssues = M.my_issues,
-    RedmineWatched = M.watched,
-    RedmineProject = M.project,
+    RedmineMyIssues = function()
+      M.my_issues()
+    end,
+    RedmineWatched = function()
+      M.watched()
+    end,
+    RedmineProject = function()
+      M.project()
+    end,
     RedmineProjectOpen = function()
       M.project_open(nil)
     end,
-    RedmineSearch = M.search,
-    RedmineRecent = M.recent,
+    RedmineSearch = function()
+      M.search()
+    end,
+    RedmineRecent = function()
+      M.recent()
+    end,
     RedmineRefresh = M.refresh,
     RedmineDraft = M.draft,
     RedmineSendDraft = M.send_draft,

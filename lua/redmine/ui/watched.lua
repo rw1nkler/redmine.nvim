@@ -82,7 +82,9 @@ local function fetch_watched(callback)
 end
 
 --- :RedmineWatched -- show watched issues in the picker.
-function M.open()
+--- opts = { on_back() } -- e.g. return to the main :Redmine menu.
+function M.open(opts)
+  opts = opts or {}
   fetch_watched(function(result)
     if not result.ok then
       vim.notify("Redmine: failed to check watched issues (" .. (result.error or "error") .. ")", vim.log.levels.ERROR)
@@ -96,6 +98,7 @@ function M.open()
       on_watch_toggle = function(issue)
         M.toggle(issue.id)
       end,
+      on_back = opts.on_back,
     })
   end)
 end
