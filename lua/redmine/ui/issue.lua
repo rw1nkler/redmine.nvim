@@ -50,12 +50,6 @@ local function render(issue)
     end
   end
 
-  -- Whole-line background tint (e.g. the journal entry header), layered
-  -- under any column-range highlights on the same line.
-  local function hl_line(line_idx, group)
-    table.insert(highlights, { line = line_idx, is_line = true, hl_group = group })
-  end
-
   local function add(text)
     table.insert(lines, text)
     return #lines - 1 -- 0-indexed line number of the line just added
@@ -117,7 +111,6 @@ local function render(issue)
       -- for ("who said this"), so it leads and stands out; the date is
       -- secondary context, dimmer, in parens.
       local header_line = add(string.format("%s  (%s)", author, date))
-      hl_line(header_line, "RedmineJournalTitle")
       hl(header_line, 0, #author, "RedmineJournalAuthor")
       hl(header_line, #author + 3, #author + 3 + #date, "RedmineJournalDate")
       for _, l in ipairs(vim.split(journal.notes, "\n")) do
@@ -248,11 +241,7 @@ function M.open(issue_id)
 
     vim.api.nvim_buf_clear_namespace(buf, NS, 0, -1)
     for _, h in ipairs(highlights) do
-      if h.is_line then
-        vim.api.nvim_buf_set_extmark(buf, NS, h.line, 0, { line_hl_group = h.hl_group })
-      else
-        vim.api.nvim_buf_set_extmark(buf, NS, h.line, h.col_start, { end_col = h.col_end, hl_group = h.hl_group })
-      end
+      vim.api.nvim_buf_set_extmark(buf, NS, h.line, h.col_start, { end_col = h.col_end, hl_group = h.hl_group })
     end
 
     vim.api.nvim_set_current_buf(buf)
