@@ -124,13 +124,14 @@ Issue buffer:
     d      open existing draft
     S      send draft (with confirmation)
     e      edit the journal entry under the cursor (if supported)
+    D      edit the issue description (with confirmation)
     w      toggle watch
     r      refresh from Redmine
     s      change status
     p      change progress
     q      close
 
-Draft / journal-edit buffers:
+Draft / journal-edit / description-edit buffers:
 
     <C-s>  save (draft: locally only; journal edit: sends, with confirmation)
     S      send draft (draft buffer only)

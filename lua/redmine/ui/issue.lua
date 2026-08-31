@@ -146,6 +146,10 @@ local function set_keymaps(buf, issue_id)
     vim.notify("Redmine: cursor is not on a journal entry", vim.log.levels.INFO)
   end, "Redmine: edit journal")
 
+  map("D", function()
+    require("redmine.ui.description").open_edit(issue_id)
+  end, "Redmine: edit description")
+
   map("w", function()
     require("redmine.ui.watched").toggle(issue_id)
   end, "Redmine: toggle watch")
