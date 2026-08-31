@@ -311,4 +311,103 @@ function M.sort_issues(issues, field, direction)
   return sorted
 end
 
+-- Redmine's Project#status values (see Project::STATUS_* in Redmine's
+-- source); the REST API returns the raw integer, not a name.
+local PROJECT_STATUS = {
+  [1] = { label = "active", hl = "RedmineProjectStatusActive" },
+  [5] = { label = "closed", hl = "RedmineProjectStatusClosed" },
+  [9] = { label = "archived", hl = "RedmineProjectStatusArchived" },
+}
+
+--- "active" / "closed" / "archived" (or the raw code if unrecognized).
+function M.project_status_label(project)
+  local s = PROJECT_STATUS[project.status]
+  return s and s.label or tostring(project.status)
+end
+
+--- Highlight group for a project's status.
+function M.project_status_highlight(project)
+  local s = PROJECT_STATUS[project.status]
+  return s and s.hl or nil
+end
+
+--- Every field the project picker line can show, keyed by the name used
+--- in config.project_columns.
+M.PROJECT_COLUMNS = {
+  id = { width = 5, get = function(p) return "#" .. tostring(p.id) end },
+  name = { width = 30, get = function(p) return p.name or "" end },
+  identifier = { width = 22, get = function(p) return p.identifier or "" end },
+  status = {
+    width = 9,
+    get = M.project_status_label,
+    highlight = M.project_status_highlight,
+  },
+  visibility = { width = 8, get = function(p) return p.is_public and "public" or "private" end },
+  description = {
+    width = 50,
+    get = function(p)
+      return (p.description or ""):gsub("[\r\n]+", " "):sub(1, 50)
+    end,
+  },
+  created = { width = 17, get = function(p) return M.format_iso_datetime(p.created_on) end },
+  updated = { width = 17, get = function(p) return M.format_iso_datetime(p.updated_on) end },
+}
+
+--- Names of every field usable in config.project_columns.
+function M.available_project_columns()
+  local names = vim.tbl_keys(M.PROJECT_COLUMNS)
+  table.sort(names)
+  return names
+end
+
+local warned_unknown_project_columns = {}
+
+--- Build the picker line for a project plus highlight spans (currently:
+--- the status column colored by M.project_status_highlight). Returns
+--- (line: string, highlights: { {{start_col, end_col}, hl_group} }).
+function M.project_entry(project)
+  local parts = {}
+  local highlights = {}
+  local offset = 0
+
+  local function append(text)
+    table.insert(parts, text)
+    offset = offset + #text
+  end
+
+  for i, name in ipairs(config.get().project_columns) do
+    local col = M.PROJECT_COLUMNS[name]
+    if col then
+      if i > 1 then
+        append(" ")
+      end
+      local text = col.get(project) or ""
+      local padded = string.format("%-" .. col.width .. "s", text)
+      if col.highlight then
+        local hl_group = col.highlight(project)
+        if hl_group then
+          table.insert(highlights, { { offset, offset + #text }, hl_group })
+        end
+      end
+      append(padded)
+    elseif not warned_unknown_project_columns[name] then
+      warned_unknown_project_columns[name] = true
+      vim.notify(
+        "Redmine: unknown project_columns entry '"
+          .. name
+          .. "'. Available: "
+          .. table.concat(M.available_project_columns(), ", "),
+        vim.log.levels.WARN
+      )
+    end
+  end
+
+  return table.concat(parts), highlights
+end
+
+--- Plain-string version of project_entry, for the vim.ui.select fallback.
+function M.project_line(project)
+  return (M.project_entry(project))
+end
+
 return M

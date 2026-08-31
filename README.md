@@ -50,6 +50,12 @@ require("redmine").setup({
   -- An unknown name is skipped with a one-time warning rather than erroring.
   issue_columns = { "id", "status", "subject", "assignee", "updated", "milestone" },
 
+  -- Columns shown for each project in the project picker, in order. Pick
+  -- any subset of: id, name, identifier, status, visibility, description,
+  -- created, updated. Status ("active"/"closed"/"archived") is colored
+  -- via RedmineProjectStatusActive/Closed/Archived.
+  project_columns = { "id", "name", "identifier", "status" },
+
   -- Highlight group applied to the status name (the "status" column),
   -- keyed by exact status name on your instance. Anything not listed
   -- falls back to status_highlight_open/closed based on

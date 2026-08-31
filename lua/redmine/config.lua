@@ -24,6 +24,11 @@ local defaults = {
   -- M.COLUMNS.
   issue_columns = { "id", "status", "subject", "assignee", "updated", "milestone" },
 
+  -- Columns shown for each project in the project picker, in order. Any
+  -- of: id, name, identifier, status, visibility, description, created,
+  -- updated. See lua/redmine/ui/format.lua M.PROJECT_COLUMNS.
+  project_columns = { "id", "name", "identifier", "status" },
+
   -- Highlight group applied to the status name (the "status" column),
   -- keyed by the exact status name on your Redmine instance. A status
   -- name not listed here falls back to status_highlight_open / _closed

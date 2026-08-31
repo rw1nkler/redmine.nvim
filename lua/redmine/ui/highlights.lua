@@ -39,6 +39,10 @@ function M.setup()
     vim.api.nvim_set_hl(0, "RedmineJournalAuthor", vim.tbl_extend("force", { default = true }, identifier, { bold = true }))
   end
   vim.api.nvim_set_hl(0, "RedmineWatching", { default = true, link = "DiagnosticInfo" })
+
+  vim.api.nvim_set_hl(0, "RedmineProjectStatusActive", { default = true, link = "RedmineStatusOpen" })
+  vim.api.nvim_set_hl(0, "RedmineProjectStatusClosed", { default = true, link = "RedmineStatusClosed" })
+  vim.api.nvim_set_hl(0, "RedmineProjectStatusArchived", { default = true, link = "DiagnosticError" })
 end
 
 return M

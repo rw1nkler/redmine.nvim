@@ -1,6 +1,7 @@
 local redmine = require("redmine.init")
 local projects_api = require("redmine.api.projects")
 local picker = require("redmine.ui.picker")
+local format = require("redmine.ui.format")
 
 local M = {}
 
@@ -21,9 +22,8 @@ function M.select(callback, opts)
     picker.pick(result.projects, {
       prompt = "Redmine Projects",
       empty_message = "Redmine: no projects",
-      format_item = function(p)
-        return p.name
-      end,
+      format_item = format.project_line,
+      format_entry = format.project_entry,
       ordinal = function(p)
         return p.name .. " " .. (p.identifier or "")
       end,
