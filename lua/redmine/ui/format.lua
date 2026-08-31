@@ -94,6 +94,7 @@ M.COLUMNS = {
     end,
   },
   category = { width = 16, get = named("category") },
+  milestone = { width = 16, get = named("fixed_version") },
   project = { width = 22, get = named("project") },
   assignee = { width = 16, get = function(issue) return issue.assigned_to and issue.assigned_to.name or "(none)" end },
   author = { width = 16, get = named("author") },

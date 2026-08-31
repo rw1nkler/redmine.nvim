@@ -44,11 +44,11 @@ require("redmine").setup({
   picker = "auto",          -- "auto" | "telescope" | "native"
 
   -- Columns shown for each issue in pickers, in order. Pick any subset of:
-  --   id, subject, status, tracker, priority, category, project, assignee,
-  --   author, progress, created, created_date, updated, updated_date,
-  --   due_date, start_date
+  --   id, subject, status, tracker, priority, category, milestone, project,
+  --   assignee, author, progress, created, created_date, updated,
+  --   updated_date, due_date, start_date
   -- An unknown name is skipped with a one-time warning rather than erroring.
-  issue_columns = { "id", "subject", "status", "assignee", "progress", "updated" },
+  issue_columns = { "id", "status", "subject", "assignee", "updated", "milestone" },
 
   -- Highlight group applied to the status name (the "status" column),
   -- keyed by exact status name on your instance. Anything not listed

@@ -13,10 +13,11 @@ local defaults = {
   picker = "auto", -- "auto" | "telescope" | "native"
 
   -- Columns shown for each issue in pickers, in order. Any of:
-  -- id, subject, status, tracker, priority, category, project, assignee,
-  -- author, progress, created, created_date, updated, updated_date,
-  -- due_date, start_date. See lua/redmine/ui/format.lua M.COLUMNS.
-  issue_columns = { "id", "subject", "status", "assignee", "progress", "updated" },
+  -- id, subject, status, tracker, priority, category, milestone, project,
+  -- assignee, author, progress, created, created_date, updated,
+  -- updated_date, due_date, start_date. See lua/redmine/ui/format.lua
+  -- M.COLUMNS.
+  issue_columns = { "id", "status", "subject", "assignee", "updated", "milestone" },
 
   -- Highlight group applied to the status name (the "status" column),
   -- keyed by the exact status name on your Redmine instance. A status

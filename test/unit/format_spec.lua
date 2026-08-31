@@ -14,12 +14,21 @@ describe("redmine.ui.format", function()
     assert.same({ "Payments", "Uncategorized" }, order)
   end)
 
-  it("formats an issue line with id, subject, status, progress", function()
-    local line = format.issue_line({ id = 42, subject = "Fix bug", status = { name = "New" }, done_ratio = 10 })
+  it("default columns show id, status, subject, assignee, updated, milestone", function()
+    local line = format.issue_line({
+      id = 42,
+      subject = "Fix bug",
+      status = { name = "New" },
+      assigned_to = { name = "Alice" },
+      updated_on = "2026-01-02T03:04:05Z",
+      fixed_version = { name = "v1.0" },
+    })
     assert.truthy(line:match("#42"))
-    assert.truthy(line:match("Fix bug"))
     assert.truthy(line:match("New"))
-    assert.truthy(line:match("10%%"))
+    assert.truthy(line:match("Fix bug"))
+    assert.truthy(line:match("Alice"))
+    assert.truthy(line:match("2026%-01%-02"))
+    assert.truthy(line:match("v1%.0"))
   end)
 
   it("respects config.issue_columns: shows only configured fields, in order", function()
