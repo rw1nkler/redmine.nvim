@@ -102,17 +102,23 @@ local function render(issue)
   hl(add(RULE), 0, #RULE, "RedmineRule")
   add("")
 
-  for _, journal in ipairs(issue.journals or {}) do
+  -- Index into the full journals array (not just the ones with visible
+  -- notes) so the number matches Redmine's own per-issue note numbering
+  -- (its web UI's "#note-N" anchors count every entry, including pure
+  -- attribute-change ones with no comment text).
+  for idx, journal in ipairs(issue.journals or {}) do
     if journal.notes and journal.notes ~= "" then
       local start_line = #lines
+      local number = "#" .. idx
       local author = journal.user and journal.user.name or ""
       local date = format.format_iso_datetime(journal.created_on)
-      -- Author first and bolded: it's what you actually scan the journal
-      -- for ("who said this"), so it leads and stands out; the date is
-      -- secondary context, dimmer, in parens.
-      local header_line = add(string.format("%s  (%s)", author, date))
-      hl(header_line, 0, #author, "RedmineJournalAuthor")
-      hl(header_line, #author + 3, #author + 3 + #date, "RedmineJournalDate")
+      -- Number leads (quick visual anchor), then the bolded author (who
+      -- said this -- what you actually scan for), then the date as
+      -- secondary, dimmer context.
+      local header_line = add(string.format("%s %s  (%s)", number, author, date))
+      hl(header_line, 0, #number, "RedmineJournalNumber")
+      hl(header_line, #number + 1, #number + 1 + #author, "RedmineJournalAuthor")
+      hl(header_line, #number + 1 + #author + 2, #number + 1 + #author + 2 + #date, "RedmineJournalDate")
       for _, l in ipairs(vim.split(journal.notes, "\n")) do
         add(l)
       end

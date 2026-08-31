@@ -28,6 +28,7 @@ function M.setup()
   vim.api.nvim_set_hl(0, "RedmineRule", { default = true, link = "Comment" })
   vim.api.nvim_set_hl(0, "RedmineFieldLabel", { default = true, link = "Label" })
   vim.api.nvim_set_hl(0, "RedmineSectionHeader", { default = true, link = "Title" })
+  vim.api.nvim_set_hl(0, "RedmineJournalNumber", { default = true, link = "Number" })
   vim.api.nvim_set_hl(0, "RedmineJournalDate", { default = true, link = "Comment" })
   -- `link` alone ignores extra attributes like bold, so resolve
   -- Identifier's color and bake bold into a standalone group -- the
