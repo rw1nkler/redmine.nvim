@@ -196,21 +196,45 @@ local function current_issue_id()
   return vim.b.redmine_issue_id
 end
 
+--- Show a Telescope picker of issues that have a local draft, with the
+--- caller-supplied on_select (draft actions differ from opening the issue
+--- itself). Issue subject/status are fetched from Redmine purely for
+--- display in the picker -- they are never stored; the draft file itself
+--- still only ever contains the issue id and draft text.
+local function pick_draft_issue_for(prompt, on_select)
+  local ids = vim.tbl_keys(drafts.list_issue_ids())
+  if #ids == 0 then
+    vim.notify("Redmine: no local drafts", vim.log.levels.INFO)
+    return
+  end
+
+  with_client(function(client)
+    issues_api.list(client, { issue_id = table.concat(ids, ","), status_id = "*" }, function(result)
+      local issues = (result.ok and result.issues) or {}
+
+      local found = {}
+      for _, issue in ipairs(issues) do
+        found[tostring(issue.id)] = true
+      end
+      for _, id in ipairs(ids) do
+        if not found[id] then
+          table.insert(issues, { id = tonumber(id), subject = "(issue not found on Redmine)", status = {} })
+        end
+      end
+
+      picker.pick_issues(issues, { prompt = prompt, on_select = on_select })
+    end)
+  end)
+end
+
 function M.draft()
   local issue_id = current_issue_id()
   if issue_id then
     note.open_existing_draft(issue_id)
     return
   end
-  local ids = vim.tbl_keys(drafts.list_issue_ids())
-  if #ids == 0 then
-    vim.notify("Redmine: no local drafts", vim.log.levels.INFO)
-    return
-  end
-  vim.ui.select(ids, { prompt = "Open draft for issue" }, function(id)
-    if id then
-      note.open_existing_draft(id)
-    end
+  pick_draft_issue_for("Open Draft", function(issue)
+    note.open_existing_draft(issue.id)
   end)
 end
 
@@ -220,15 +244,8 @@ function M.send_draft()
     note.send(issue_id)
     return
   end
-  local ids = vim.tbl_keys(drafts.list_issue_ids())
-  if #ids == 0 then
-    vim.notify("Redmine: no local drafts", vim.log.levels.INFO)
-    return
-  end
-  vim.ui.select(ids, { prompt = "Send draft for issue" }, function(id)
-    if id then
-      note.send(id)
-    end
+  pick_draft_issue_for("Send Draft", function(issue)
+    note.send(issue.id)
   end)
 end
 
