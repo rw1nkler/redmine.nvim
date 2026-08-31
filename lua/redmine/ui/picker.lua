@@ -47,7 +47,17 @@ local function layout_opts_for(previewer)
   end
   return {
     layout_strategy = "vertical",
-    layout_config = { preview_height = config.get().preview_height, width = 0.95, height = 0.95 },
+    layout_config = {
+      preview_height = config.get().preview_height,
+      width = 0.95,
+      height = 0.95,
+      -- Telescope's vertical layout hides the preview entirely (no
+      -- error, just silently 0-height) when the window has fewer than
+      -- this many lines -- defaults to 40, which plenty of real Nvim
+      -- windows don't clear. The user explicitly opted into preview, so
+      -- it should never auto-hide.
+      preview_cutoff = 1,
+    },
   }
 end
 
