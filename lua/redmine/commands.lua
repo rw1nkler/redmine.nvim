@@ -1,0 +1,306 @@
+local redmine = require("redmine.init")
+local issues_api = require("redmine.api.issues")
+local picker = require("redmine.ui.picker")
+local project_ui = require("redmine.ui.project")
+local watched = require("redmine.ui.watched")
+local note = require("redmine.ui.note")
+local drafts = require("redmine.storage.drafts")
+local capabilities = require("redmine.api.capabilities")
+
+local M = {}
+
+local GROUP_CHOICES = { "None", "Category", "Tracker", "Status", "Priority", "Assignee" }
+local GROUP_FIELD = {
+  Category = "category",
+  Tracker = "tracker",
+  Status = "status",
+  Priority = "priority",
+  Assignee = "assigned_to",
+}
+
+local function with_client(fn)
+  local client, err = redmine.get_client()
+  if not client then
+    vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
+    return
+  end
+  fn(client)
+end
+
+local function open_issue(issue)
+  require("redmine.ui.issue").open(issue.id)
+end
+
+local function show_issues(issues, prompt)
+  picker.pick_issues(issues, {
+    prompt = prompt,
+    on_select = open_issue,
+    on_watch_toggle = function(issue)
+      watched.toggle(issue.id)
+    end,
+  })
+end
+
+local function show_project_issues_with_grouping(issues, prompt)
+  vim.ui.select(GROUP_CHOICES, { prompt = "Group by?" }, function(choice)
+    if not choice or choice == "None" then
+      show_issues(issues, prompt)
+      return
+    end
+    picker.pick_grouped(issues, GROUP_FIELD[choice], {
+      on_select = open_issue,
+      on_watch_toggle = function(issue)
+        watched.toggle(issue.id)
+      end,
+    })
+  end)
+end
+
+function M.my_issues()
+  with_client(function(client)
+    issues_api.list(client, { assigned_to_id = "me", status_id = "open", limit = 100, sort = "updated_on:desc" }, function(result)
+      if not result.ok then
+        vim.notify("Redmine: failed to fetch your issues", vim.log.levels.ERROR)
+        return
+      end
+      show_issues(result.issues, "My Open Issues")
+    end)
+  end)
+end
+
+function M.watched()
+  watched.open()
+end
+
+function M.recent()
+  with_client(function(client)
+    issues_api.list(client, { status_id = "*", limit = 50, sort = "updated_on:desc" }, function(result)
+      if not result.ok then
+        vim.notify("Redmine: failed to fetch recent issues", vim.log.levels.ERROR)
+        return
+      end
+      show_issues(result.issues, "Recently Updated")
+    end)
+  end)
+end
+
+function M.search()
+  vim.ui.input({ prompt = "Search issues: " }, function(query)
+    if not query or query == "" then
+      return
+    end
+    with_client(function(client)
+      issues_api.list(client, { subject = "~" .. query, status_id = "*", limit = 100 }, function(result)
+        if not result.ok then
+          vim.notify("Redmine: search failed", vim.log.levels.ERROR)
+          return
+        end
+        show_issues(result.issues, 'Search: "' .. query .. '"')
+      end)
+    end)
+  end)
+end
+
+local function project_submenu(project)
+  vim.ui.select({ "My open issues", "All open issues", "Recently updated", "Search" }, {
+    prompt = project.name,
+  }, function(choice)
+    if not choice then
+      return
+    end
+    with_client(function(client)
+      if choice == "My open issues" then
+        issues_api.list(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", limit = 100 }, function(result)
+          if result.ok then
+            show_issues(result.issues, project.name .. " \u{2014} My Open Issues")
+          end
+        end)
+      elseif choice == "All open issues" then
+        M.project_open(project)
+      elseif choice == "Recently updated" then
+        issues_api.list(client, { project_id = project.id, status_id = "*", sort = "updated_on:desc", limit = 50 }, function(result)
+          if result.ok then
+            show_issues(result.issues, project.name .. " \u{2014} Recently Updated")
+          end
+        end)
+      elseif choice == "Search" then
+        vim.ui.input({ prompt = "Search issues in " .. project.name .. ": " }, function(query)
+          if not query or query == "" then
+            return
+          end
+          issues_api.list(client, { project_id = project.id, subject = "~" .. query, status_id = "*", limit = 100 }, function(result)
+            if result.ok then
+              show_issues(result.issues, project.name .. " \u{2014} " .. query)
+            end
+          end)
+        end)
+      end
+    end)
+  end)
+end
+
+function M.project()
+  project_ui.select(function(project)
+    if project then
+      project_submenu(project)
+    end
+  end)
+end
+
+--- Explicitly fetch and display ALL open issues for a project, handling
+--- Redmine's pagination. Never persisted locally.
+function M.project_open(project)
+  local function fetch(p)
+    with_client(function(client)
+      issues_api.list_all(client, { project_id = p.id, status_id = "open" }, function(result)
+        if not result.ok then
+          vim.notify("Redmine: failed to fetch open issues", vim.log.levels.ERROR)
+          return
+        end
+        show_project_issues_with_grouping(result.issues, p.name .. " \u{2014} All Open Issues (" .. result.total_count .. ")")
+      end)
+    end)
+  end
+
+  if project then
+    fetch(project)
+  else
+    project_ui.select(function(p)
+      if p then
+        fetch(p)
+      end
+    end)
+  end
+end
+
+--- :Redmine -- the main entry point.
+function M.main()
+  vim.ui.select({ "My open issues", "Watched issues", "Recently updated", "Project..." }, {
+    prompt = "Redmine",
+  }, function(choice)
+    if choice == "My open issues" then
+      M.my_issues()
+    elseif choice == "Watched issues" then
+      M.watched()
+    elseif choice == "Recently updated" then
+      M.recent()
+    elseif choice == "Project..." then
+      M.project()
+    end
+  end)
+end
+
+local function current_issue_id()
+  return vim.b.redmine_issue_id
+end
+
+function M.draft()
+  local issue_id = current_issue_id()
+  if issue_id then
+    note.open_existing_draft(issue_id)
+    return
+  end
+  local ids = vim.tbl_keys(drafts.list_issue_ids())
+  if #ids == 0 then
+    vim.notify("Redmine: no local drafts", vim.log.levels.INFO)
+    return
+  end
+  vim.ui.select(ids, { prompt = "Open draft for issue" }, function(id)
+    if id then
+      note.open_existing_draft(id)
+    end
+  end)
+end
+
+function M.send_draft()
+  local issue_id = current_issue_id()
+  if issue_id then
+    note.send(issue_id)
+    return
+  end
+  local ids = vim.tbl_keys(drafts.list_issue_ids())
+  if #ids == 0 then
+    vim.notify("Redmine: no local drafts", vim.log.levels.INFO)
+    return
+  end
+  vim.ui.select(ids, { prompt = "Send draft for issue" }, function(id)
+    if id then
+      note.send(id)
+    end
+  end)
+end
+
+function M.watch()
+  local issue_id = current_issue_id()
+  if not issue_id then
+    vim.notify("Redmine: run from an issue buffer, or use :RedmineWatched", vim.log.levels.WARN)
+    return
+  end
+  watched.watch(issue_id)
+end
+
+function M.unwatch()
+  local issue_id = current_issue_id()
+  if not issue_id then
+    vim.notify("Redmine: run from an issue buffer, or use :RedmineWatched", vim.log.levels.WARN)
+    return
+  end
+  watched.unwatch(issue_id)
+end
+
+function M.refresh()
+  local issue_id = current_issue_id()
+  if not issue_id then
+    vim.notify("Redmine: run from an issue buffer to refresh it", vim.log.levels.WARN)
+    return
+  end
+  require("redmine.ui.issue").open(issue_id)
+end
+
+function M.capabilities()
+  with_client(function(client)
+    capabilities.detect(client, function(state)
+      local lines = { "Redmine capabilities:" }
+      local order = { "list_projects", "list_issues", "get_issue", "journals_include", "update_issue", "add_note", "edit_journal" }
+      for _, name in ipairs(order) do
+        local v = state[name]
+        local label = v == nil and "untested" or (v and "yes" or "no")
+        table.insert(lines, string.format("  %-18s %s", name, label))
+      end
+      vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO)
+    end)
+  end)
+end
+
+local function create_commands()
+  local specs = {
+    Redmine = M.main,
+    RedmineMyIssues = M.my_issues,
+    RedmineWatched = M.watched,
+    RedmineProject = M.project,
+    RedmineProjectOpen = function()
+      M.project_open(nil)
+    end,
+    RedmineSearch = M.search,
+    RedmineRecent = M.recent,
+    RedmineRefresh = M.refresh,
+    RedmineDraft = M.draft,
+    RedmineSendDraft = M.send_draft,
+    RedmineWatch = M.watch,
+    RedmineUnwatch = M.unwatch,
+    RedmineCapabilities = M.capabilities,
+  }
+  for name, fn in pairs(specs) do
+    vim.api.nvim_create_user_command(name, fn, {})
+  end
+end
+
+function M.register()
+  if vim.g.redmine_commands_registered then
+    return
+  end
+  create_commands()
+  vim.g.redmine_commands_registered = true
+end
+
+return M

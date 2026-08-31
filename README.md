@@ -1,0 +1,114 @@
+# redmine.nvim
+
+A lightweight Neovim client for Redmine, for programmers who work primarily
+from the command line. Redmine remains the source of truth: the plugin
+never maintains a local cache of issues or journals. There is no AI
+functionality in this plugin.
+
+See `redmine-nvim-implementation-plan.md` for the full design and
+milestone breakdown.
+
+## Requirements
+
+- Neovim 0.10+
+- `curl`
+- Optional: [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
+  for a richer picker (falls back to `vim.ui.select` otherwise)
+
+## Configuration
+
+Environment variables are enough to get started:
+
+```
+REDMINE_URL=https://redmine.example.com
+REDMINE_USER=yourname
+REDMINE_PASSWORD=yourpassword
+REDMINE_API_KEY=your-api-key
+```
+
+Or call `setup()` explicitly (e.g. from your Neovim config), which takes
+precedence over env vars:
+
+```lua
+require("redmine").setup({
+  url = "https://redmine.example.com",
+  user = "yourname",
+  password = "yourpassword",
+  api_key = "your-api-key",
+
+  http_timeout = 15,        -- seconds
+  refresh_interval = 300,   -- seconds; watched-issue check timer, 0 disables it
+  updated_indicator = "🔔",
+  updated_indicator_fallback = "!", -- used when emoji rendering is unavailable
+  draft_indicator = "[draft]",
+  picker = "auto",          -- "auto" | "telescope" | "native"
+})
+```
+
+Credentials are never stored in plugin config files or logged. Local
+storage under `stdpath("state") .. "/redmine/"` is limited to note drafts
+and minimal watch metadata (issue id + last-seen `updated_on`) -- never
+issue or journal content.
+
+## Commands
+
+    :Redmine              main picker: my open issues / watched / recent / project
+    :RedmineMyIssues       issues assigned to you, not closed
+    :RedmineWatched        your watched issues, with an updated-indicator
+    :RedmineProject        pick a project, then a view within it
+    :RedmineProjectOpen    all open issues in a project (paginated), with grouping
+    :RedmineSearch         subject search
+    :RedmineRecent         recently updated issues
+    :RedmineRefresh        refresh the current issue buffer from Redmine
+    :RedmineDraft          open a local draft note
+    :RedmineSendDraft      send a local draft note (with confirmation)
+    :RedmineWatch          watch the current issue
+    :RedmineUnwatch        unwatch the current issue
+    :RedmineCapabilities   show which API operations have been verified to work
+
+## Keymaps
+
+Issue picker:
+
+    <CR>   open issue
+    w      watch/unwatch (Telescope picker only)
+    q      close
+
+Issue buffer:
+
+    n      new note (draft)
+    d      open existing draft
+    S      send draft (with confirmation)
+    e      edit the journal entry under the cursor (if supported)
+    w      toggle watch
+    r      refresh from Redmine
+    s      change status
+    p      change progress
+    q      close
+
+Draft / journal-edit buffers:
+
+    <C-s>  save (draft: locally only; journal edit: sends, with confirmation)
+    S      send draft (draft buffer only)
+    q      close
+
+## Local Redmine 6.1.4 test environment
+
+`test/redmine/` contains a disposable Docker Compose stack (Redmine 6.1.4 +
+Postgres + an nginx HTTP Basic Auth front-end) with deterministic seed
+data, used for development and integration testing. See
+`test/redmine/README.md`.
+
+```
+./test/redmine/scripts/setup.sh
+./test/redmine/scripts/test-api.sh
+```
+
+## Unit tests
+
+Requires [plenary.nvim](https://github.com/nvim-lua/plenary.nvim) on the
+runtimepath.
+
+```
+./test/run_unit_tests.sh
+```

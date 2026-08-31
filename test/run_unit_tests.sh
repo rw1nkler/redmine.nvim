@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PLENARY_DIR="$(find "$HOME/.local/share/nvim/site/pack" -maxdepth 3 -type d -name plenary.nvim | head -n1)"
+
+nvim --headless --noplugin -u NONE \
+  -c "set rtp+=${ROOT}" \
+  -c "set rtp+=${PLENARY_DIR}" \
+  -c "runtime plugin/plenary.vim" \
+  -c "lua require('plenary.busted')" \
+  -c "PlenaryBustedDirectory test/unit { minimal_init = '' }"
