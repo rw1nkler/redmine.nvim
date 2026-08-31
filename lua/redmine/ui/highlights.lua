@@ -29,7 +29,14 @@ function M.setup()
   vim.api.nvim_set_hl(0, "RedmineFieldLabel", { default = true, link = "Label" })
   vim.api.nvim_set_hl(0, "RedmineSectionHeader", { default = true, link = "Title" })
   vim.api.nvim_set_hl(0, "RedmineJournalDate", { default = true, link = "Comment" })
-  vim.api.nvim_set_hl(0, "RedmineJournalAuthor", { default = true, link = "Identifier" })
+  -- `link` alone ignores extra attributes like bold, so resolve
+  -- Identifier's color and bake bold into a standalone group -- the
+  -- author name is what you scan the journal for, so it should stand out
+  -- more than a plain link would.
+  do
+    local identifier = vim.api.nvim_get_hl(0, { name = "Identifier", link = false })
+    vim.api.nvim_set_hl(0, "RedmineJournalAuthor", vim.tbl_extend("force", { default = true }, identifier, { bold = true }))
+  end
   vim.api.nvim_set_hl(0, "RedmineWatching", { default = true, link = "DiagnosticInfo" })
 end
 

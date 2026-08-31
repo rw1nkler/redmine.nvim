@@ -105,11 +105,14 @@ local function render(issue)
   for _, journal in ipairs(issue.journals or {}) do
     if journal.notes and journal.notes ~= "" then
       local start_line = #lines
-      local date = journal.created_on or ""
       local author = journal.user and journal.user.name or ""
-      local header_line = add(string.format("%s  %s", date, author))
-      hl(header_line, 0, #date, "RedmineJournalDate")
-      hl(header_line, #date + 2, #date + 2 + #author, "RedmineJournalAuthor")
+      local date = format.format_iso_datetime(journal.created_on)
+      -- Author first and bolded: it's what you actually scan the journal
+      -- for ("who said this"), so it leads and stands out; the date is
+      -- secondary context, dimmer, in parens.
+      local header_line = add(string.format("%s  (%s)", author, date))
+      hl(header_line, 0, #author, "RedmineJournalAuthor")
+      hl(header_line, #author + 3, #author + 3 + #date, "RedmineJournalDate")
       for _, l in ipairs(vim.split(journal.notes, "\n")) do
         add(l)
       end
@@ -252,16 +255,18 @@ function M.open(issue_id)
     -- discussion can be collapsed down to one summary line per note.
     -- Folds are window-local and line numbers shift on every refresh, so
     -- clear old folds before recreating them from the current ranges.
+    -- Default: everything folded except the most recent entry, so you land
+    -- on the latest discussion instead of a wall of old notes.
     vim.wo.foldmethod = "manual"
     vim.wo.foldtext = "v:lua.require('redmine.ui.issue')._foldtext()"
-    vim.wo.foldlevel = 99 -- expanded by default (re-applied on every refresh, so a collapsed fold re-expands on r/:RedmineRefresh)
     pcall(vim.cmd, "normal! zE")
     for _, r in ipairs(journal_ranges) do
       vim.cmd(string.format("%d,%dfold", r.start_line + 1, r.end_line + 1))
     end
-    -- :fold always creates a closed fold regardless of 'foldlevel'; open
-    -- everything back up so entries start expanded, collapsible on demand.
-    pcall(vim.cmd, "normal! zR")
+    if #journal_ranges > 0 then
+      local last = journal_ranges[#journal_ranges]
+      pcall(vim.cmd, string.format("%dfoldopen", last.start_line + 1))
+    end
 
     -- Only mark the watched issue as seen once it has actually been fetched
     -- and displayed successfully, per the plan's "what counts as seen".

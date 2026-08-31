@@ -55,6 +55,16 @@ local function named(field)
   end
 end
 
+--- "2026-08-28T18:58:07Z" -> "2026-08-28 18:58". Exported so other
+--- modules (the issue buffer's journal headers) don't have to re-slice
+--- Redmine's raw ISO8601 timestamps themselves.
+function M.format_iso_datetime(v)
+  if not v then
+    return ""
+  end
+  return v:sub(1, 10) .. " " .. v:sub(12, 16)
+end
+
 local function date_only(field)
   return function(issue)
     local v = issue[field]
@@ -64,8 +74,7 @@ end
 
 local function datetime(field)
   return function(issue)
-    local v = issue[field]
-    return v and (v:sub(1, 10) .. " " .. v:sub(12, 16)) or ""
+    return M.format_iso_datetime(issue[field])
   end
 end
 
