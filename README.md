@@ -43,6 +43,12 @@ require("redmine").setup({
   draft_indicator = "[draft]",
   picker = "auto",          -- "auto" | "telescope" | "native"
 
+  -- Off by default. When true, issue pickers show a Telescope preview
+  -- pane (description + key metadata) for the highlighted entry. Uses
+  -- data already present in the list response, so no extra request per
+  -- entry. Toggle visibility per-session with Telescope's own <C-_>.
+  preview = false,
+
   -- Columns shown for each issue in pickers, in order. Pick any subset of:
   --   id, subject, status, tracker, priority, category, milestone, project,
   --   assignee, author, progress, created, created_date, updated,

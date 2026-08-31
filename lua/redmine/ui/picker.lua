@@ -19,6 +19,23 @@ local function has_telescope()
   return pcall(require, "telescope")
 end
 
+--- Build a Telescope buffer previewer from a `preview_lines(item) ->
+--- string[]` function, or `false` (no preview pane) when config.preview
+--- is off or the caller didn't supply one.
+local function build_previewer(preview_lines_fn)
+  if not config.get().preview or not preview_lines_fn then
+    return false
+  end
+  local previewers = require("telescope.previewers")
+  return previewers.new_buffer_previewer({
+    title = "Preview",
+    define_preview = function(self, entry)
+      vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, preview_lines_fn(entry.value))
+      vim.bo[self.state.bufnr].filetype = "redmine-preview"
+    end,
+  })
+end
+
 --- opts = {
 ---   prompt, format_item(item) -> string, ordinal(item) -> string (optional),
 ---   format_entry(item) -> (string, highlights) (optional; takes priority
@@ -30,6 +47,9 @@ end
 ---     fires regardless of whether anything is currently selected/matched),
 ---   on_sort() (Telescope only: "s" in normal mode closes this picker and
 ---     calls on_sort(); same always-fires semantics as on_back),
+---   preview_lines(item) -> string[] (Telescope only, and only when
+---     config.preview is true: shows a preview pane rendered by this
+---     function for the currently-highlighted entry),
 --- }
 local function pick_generic_with_telescope(items, opts)
   local pickers = require("telescope.pickers")
@@ -63,6 +83,7 @@ local function pick_generic_with_telescope(items, opts)
         end,
       }),
       sorter = conf.generic_sorter({}),
+      previewer = build_previewer(opts.preview_lines),
       attach_mappings = function(prompt_bufnr, map)
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()
@@ -166,6 +187,7 @@ function M.pick_issues(issues, opts)
     on_back = opts.on_back,
     on_sort = opts.sortable ~= false and open_sort_menu or nil,
     extra_mappings = opts.on_watch_toggle and { w = opts.on_watch_toggle } or nil,
+    preview_lines = format.issue_preview_lines,
   })
 end
 
@@ -346,6 +368,7 @@ function M.live_search_issues(opts)
       prompt_title = opts.prompt or "Search Redmine Issues",
       finder = setmetatable({}, LiveFinder),
       sorter = sorters.empty(),
+      previewer = build_previewer(format.issue_preview_lines),
       attach_mappings = function(prompt_bufnr, map)
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()

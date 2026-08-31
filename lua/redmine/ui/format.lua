@@ -410,4 +410,33 @@ function M.project_line(project)
   return (M.project_entry(project))
 end
 
+--- Lines for the Telescope preview pane (config.preview = true): subject,
+--- key metadata, and the description. Uses only fields already present in
+--- a normal issue-list response (list endpoints include `description`),
+--- so showing a preview never costs an extra request per entry.
+function M.issue_preview_lines(issue)
+  local lines = {
+    string.format("#%d \u{2014} %s", issue.id, issue.subject or ""),
+    "",
+    "Project:   " .. (issue.project and issue.project.name or ""),
+    "Status:    " .. (issue.status and issue.status.name or ""),
+    "Priority:  " .. (issue.priority and issue.priority.name or ""),
+    "Assignee:  " .. (issue.assigned_to and issue.assigned_to.name or "(none)"),
+    "Progress:  " .. (issue.done_ratio or 0) .. "%",
+    "",
+    "DESCRIPTION",
+    string.rep("\u{2500}", 30),
+    "",
+  }
+  local description = issue.description or ""
+  if description == "" then
+    table.insert(lines, "(no description)")
+  else
+    for _, l in ipairs(vim.split(description, "\n")) do
+      table.insert(lines, l)
+    end
+  end
+  return lines
+end
+
 return M

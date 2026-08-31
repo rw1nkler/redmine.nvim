@@ -12,6 +12,12 @@ local defaults = {
   draft_indicator = "[draft]",
   picker = "auto", -- "auto" | "telescope" | "native"
 
+  -- Off by default: show a Telescope preview pane (issue description +
+  -- key metadata) alongside the issue picker. Uses data already present
+  -- in the list response -- no extra request per entry. Toggle visibility
+  -- per-session with Telescope's own <C-_> once enabled.
+  preview = false,
+
   -- Capture every REST API call (method/path/status/timing/response body
   -- preview -- never credentials) for :RedmineLog. Can also be toggled at
   -- runtime with :RedmineDebug.
