@@ -65,4 +65,44 @@ describe("redmine.ui.format", function()
     assert.truthy(vim.tbl_contains(cols, "updated"))
     assert.truthy(vim.tbl_contains(cols, "category"))
   end)
+
+  it("colors the status column and adds no icon for a plain-priority issue", function()
+    local line, hl = format.issue_entry({
+      id = 1,
+      subject = "Just a normal issue",
+      status = { name = "New", is_closed = false },
+      priority = { name = "Normal" },
+    })
+    assert.is_nil(line:find("\226\150\189", 1, true)) -- no ▽ (U+25BD)
+    assert.is_nil(line:find("\226\150\179", 1, true)) -- no △ (U+25B3)
+    local status_hl = nil
+    for _, h in ipairs(hl) do
+      if h[2] == "RedmineStatusOpen" then
+        status_hl = h
+      end
+    end
+    assert.truthy(status_hl)
+    local s, e = status_hl[1][1], status_hl[1][2]
+    assert.equals("New", line:sub(s + 1, e))
+  end)
+
+  it("adds a colored icon before the subject for a notable priority", function()
+    local line, hl = format.issue_entry({
+      id = 2,
+      subject = "Something urgent",
+      status = { name = "Closed", is_closed = true },
+      priority = { name = "High" },
+    })
+    assert.truthy(line:find("\226\150\179", 1, true)) -- △ (U+25B3) present
+    local icon_hl, status_hl
+    for _, h in ipairs(hl) do
+      if h[2] == "RedminePriorityHigh" then
+        icon_hl = h
+      elseif h[2] == "RedmineStatusClosed" then
+        status_hl = h
+      end
+    end
+    assert.truthy(icon_hl)
+    assert.truthy(status_hl)
+  end)
 end)

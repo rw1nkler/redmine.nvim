@@ -3,7 +3,8 @@ local M = {}
 function M.setup()
   vim.api.nvim_set_hl(0, "RedmineUpdated", { default = true, link = "WarningMsg" })
   vim.api.nvim_set_hl(0, "RedmineDraft", { default = true, link = "DiagnosticInfo" })
-  vim.api.nvim_set_hl(0, "RedmineStatus", { default = true, link = "Title" })
+  vim.api.nvim_set_hl(0, "RedmineStatusOpen", { default = true, link = "Title" })
+  vim.api.nvim_set_hl(0, "RedmineStatusClosed", { default = true, link = "Comment" })
 
   vim.api.nvim_set_hl(0, "RedminePriorityLow", { default = true, link = "Comment" })
   vim.api.nvim_set_hl(0, "RedminePriorityNormal", { default = true, link = "Normal" })

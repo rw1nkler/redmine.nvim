@@ -18,25 +18,29 @@ local defaults = {
   -- due_date, start_date. See lua/redmine/ui/format.lua M.COLUMNS.
   issue_columns = { "id", "subject", "status", "assignee", "progress", "updated" },
 
-  -- Icon shown before the status name (the "status" column). Keyed by the
-  -- exact status name on your Redmine instance; add/override entries for
-  -- custom workflow statuses. Anything not listed falls back to
-  -- status_icon_open / status_icon_closed based on issue.status.is_closed.
-  status_icons = {
-    ["New"] = "\u{25C6}", -- ◆
-    ["In Progress"] = "\u{25D0}", -- ◐
-    ["Feedback"] = "\u{25D4}", -- ◔
-    ["Resolved"] = "\u{25D2}", -- ◒
-    ["Closed"] = "\u{25CF}", -- ●
-    ["Rejected"] = "\u{2715}", -- ✕
-  },
-  status_icon_open = "\u{25C7}", -- ◇
-  status_icon_closed = "\u{25CF}", -- ●
+  -- Highlight group applied to the status name (the "status" column),
+  -- keyed by the exact status name on your Redmine instance. Anything not
+  -- listed falls back to status_highlight_open / status_highlight_closed
+  -- based on issue.status.is_closed. See RedmineStatus* groups in
+  -- lua/redmine/ui/highlights.lua for the default colors.
+  status_highlights = {},
+  status_highlight_open = "RedmineStatusOpen",
+  status_highlight_closed = "RedmineStatusClosed",
 
-  -- Highlight group applied to the "priority" column's text, keyed by the
-  -- exact priority name on your Redmine instance. See RedminePriority*
-  -- groups in lua/redmine/ui/highlights.lua for the default colors, or
-  -- point these at any other highlight group / :hi override them directly.
+  -- Icon shown right before the subject, but only for "notable" priorities
+  -- -- anything not listed here (e.g. a plain "Normal") shows no icon at
+  -- all, so the icon itself flags "this one's different". Keyed by the
+  -- exact priority name on your Redmine instance.
+  priority_icons = {
+    Low = "\u{25BD}", -- ▽
+    High = "\u{25B3}", -- △
+    Urgent = "\u{25B2}", -- ▲
+    Immediate = "\u{203C}", -- ‼
+  },
+
+  -- Highlight group used to color that icon, keyed by the exact priority
+  -- name. See RedminePriority* groups in lua/redmine/ui/highlights.lua for
+  -- the default colors, or point these at any other highlight group.
   priority_highlights = {
     Low = "RedminePriorityLow",
     Normal = "RedminePriorityNormal",

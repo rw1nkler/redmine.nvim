@@ -15,22 +15,32 @@ function M.updated_marker()
   return cfg.updated_indicator_fallback
 end
 
---- Icon shown next to the status name, from config.status_icons (keyed by
+--- Highlight group for a status, from config.status_highlights (keyed by
 --- exact status name) with a fallback based on issue.status.is_closed.
-function M.status_icon(status)
+--- Returns nil (no highlight) if status is nil.
+function M.status_highlight(status)
   if not status then
-    return "?"
+    return nil
   end
   local cfg = config.get()
-  local icon = cfg.status_icons[status.name]
-  if icon then
-    return icon
+  local hl = cfg.status_highlights[status.name]
+  if hl then
+    return hl
   end
-  return status.is_closed and cfg.status_icon_closed or cfg.status_icon_open
+  return status.is_closed and cfg.status_highlight_closed or cfg.status_highlight_open
 end
 
---- Highlight group for a priority name, from config.priority_highlights.
---- Returns nil (no highlight) for an unrecognized priority.
+--- Icon shown next to the subject for a "notable" priority (config.
+--- priority_icons, keyed by exact priority name). Returns nil for
+--- priorities not listed (e.g. a plain "Normal" shows no icon).
+function M.priority_icon(priority)
+  if not priority then
+    return nil
+  end
+  return config.get().priority_icons[priority.name]
+end
+
+--- Highlight group to color that icon with, from config.priority_highlights.
 function M.priority_highlight(priority)
   if not priority then
     return nil
@@ -65,11 +75,14 @@ end
 --- highlight group to apply to just this column's text.
 M.COLUMNS = {
   id = { width = 7, get = function(issue) return "#" .. tostring(issue.id) end },
+  -- subject is handled specially in issue_entry() below: it gets a
+  -- priority icon prefix instead of a plain get().
   subject = { width = 50, get = function(issue) return (issue.subject or ""):sub(1, 50) end },
   status = {
-    width = 16,
-    get = function(issue)
-      return M.status_icon(issue.status) .. " " .. (issue.status and issue.status.name or "?")
+    width = 14,
+    get = named("status"),
+    highlight = function(issue)
+      return M.status_highlight(issue.status)
     end,
   },
   tracker = { width = 10, get = named("tracker") },
@@ -125,6 +138,22 @@ function M.issue_entry(issue, opts)
       if i > 1 then
         append(" ")
       end
+
+      if name == "subject" then
+        -- Notable priorities (config.priority_icons) get a colored icon
+        -- right before the title, instead of a separate priority column.
+        local icon = M.priority_icon(issue.priority)
+        if icon then
+          local icon_start = offset
+          append(icon)
+          local hl_group = M.priority_highlight(issue.priority)
+          if hl_group then
+            table.insert(highlights, { { icon_start, offset }, hl_group })
+          end
+          append(" ")
+        end
+      end
+
       local text = col.get(issue) or ""
       local padded = string.format("%-" .. col.width .. "s", text)
       if col.highlight then
