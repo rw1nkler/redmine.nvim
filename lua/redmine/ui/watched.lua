@@ -6,6 +6,7 @@ local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
 local watches = require("redmine.storage.watches")
 local picker = require("redmine.ui.picker")
+local notify = require("redmine.notify")
 
 local M = {}
 
@@ -111,16 +112,17 @@ function M.check_silently()
       return
     end
     local updated = 0
+    local subjects = {}
     for _, issue in ipairs(result.issues) do
       if issue.__updated then
         updated = updated + 1
+        table.insert(subjects, string.format("#%d %s", issue.id, issue.subject or ""))
       end
     end
     if updated > 0 then
-      vim.notify(
-        string.format("Redmine: %d watched issue%s updated", updated, updated == 1 and "" or "s"),
-        vim.log.levels.INFO
-      )
+      local summary = string.format("Redmine: %d watched issue%s updated", updated, updated == 1 and "" or "s")
+      vim.notify(summary, vim.log.levels.INFO)
+      notify.desktop(summary, table.concat(subjects, "\n"))
     end
   end)
 end

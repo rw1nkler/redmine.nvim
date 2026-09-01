@@ -29,6 +29,14 @@ local defaults = {
   -- runtime with :RedmineDebug.
   debug = false,
 
+  -- Off by default. When true, a watched-issue update also fires an
+  -- OS-level desktop notification (notify-send on Linux, osascript on
+  -- macOS) on top of the existing vim.notify -- only when the refresh
+  -- timer's background check (or :RedmineWatched) finds one. No external
+  -- notification daemon is required: if no supported notifier command is
+  -- found on the system, this silently does nothing.
+  desktop_notifications = false,
+
   -- Columns shown for each issue in pickers, in order. Any of:
   -- id, subject, status, tracker, priority, category, milestone, project,
   -- assignee, author, progress, created, created_date, updated,

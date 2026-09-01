@@ -262,7 +262,7 @@ end
 --- :Redmine -- the main entry point. Every view it opens gets "-" wired
 --- back to this menu.
 function M.main()
-  picker.pick({ "My open issues", "Watched issues", "Recently updated", "Assigned to...", "Project..." }, {
+  picker.pick({ "My open issues", "Watched issues", "Recently updated", "Assigned to...", "Project...", "New issue..." }, {
     prompt = "Redmine",
     format_item = function(c)
       return c
@@ -278,9 +278,15 @@ function M.main()
         M.assigned_to(M.main)
       elseif choice == "Project..." then
         M.project(M.main)
+      elseif choice == "New issue..." then
+        M.new_issue(M.main)
       end
     end,
   })
+end
+
+function M.new_issue(on_back)
+  require("redmine.ui.new_issue").create(on_back)
 end
 
 -- Compose buffers (note/journal/description) also carry redmine_issue_id
@@ -455,6 +461,9 @@ local function create_commands()
     RedmineUnwatch = M.unwatch,
     RedmineCapabilities = M.capabilities,
     RedmineOpenInBrowser = M.open_in_browser,
+    RedmineNewIssue = function()
+      M.new_issue()
+    end,
     RedmineDebug = M.debug_toggle,
     RedmineLog = M.log,
   }

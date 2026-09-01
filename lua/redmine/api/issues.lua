@@ -48,6 +48,23 @@ function M.get(client, id, opts, callback)
   end)
 end
 
+--- Create a new issue. fields must include project_id, tracker_id, and
+--- subject at minimum (Redmine requires these); description and other
+--- standard fields are optional.
+function M.create(client, fields, callback)
+  client:request({
+    method = "POST",
+    path = "/issues.json",
+    body = { issue = fields },
+  }, function(result)
+    if not result.ok then
+      callback(result)
+      return
+    end
+    callback({ ok = true, issue = result.body.issue })
+  end)
+end
+
 --- Add a note to an issue. This is how Redmine's REST API creates a new
 --- journal entry: PUT the issue with only a `notes` field.
 function M.add_note(client, id, notes, callback)

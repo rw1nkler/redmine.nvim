@@ -55,6 +55,13 @@ require("redmine").setup({
   preview = false,
   preview_height = 0.25,
 
+  -- Off by default. When true, a watched-issue update also fires an
+  -- OS-level desktop notification (notify-send on Linux, osascript on
+  -- macOS) on top of the existing vim.notify. No external notification
+  -- daemon is required as a dependency: if no supported notifier command
+  -- is found on the system, this silently does nothing.
+  desktop_notifications = false,
+
   -- Columns shown for each issue in pickers, in order. Pick any subset of:
   --   id, subject, status, tracker, priority, category, milestone, project,
   --   assignee, author, progress, created, created_date, updated,
@@ -132,6 +139,8 @@ issue or journal content.
     :RedmineCapabilities   show which API operations have been verified to work
     :RedmineOpenInBrowser  open an issue in the system browser (current
                            issue buffer, or prompts for an issue number)
+    :RedmineNewIssue       create a new issue (pick project, tracker, then
+                           subject + a description compose buffer)
     :RedmineDebug          toggle capturing every REST API request/response
     :RedmineLog            open a live-updating buffer of captured API calls
 
@@ -233,6 +242,7 @@ vim.keymap.set('n', '<leader>rW', '<cmd>RedmineWatch<CR>', { desc = 'Redmine: wa
 vim.keymap.set('n', '<leader>rU', '<cmd>RedmineUnwatch<CR>', { desc = 'Redmine: unwatch issue' })
 vim.keymap.set('n', '<leader>ri', '<cmd>RedmineCapabilities<CR>', { desc = 'Redmine: capabilities' })
 vim.keymap.set('n', '<leader>rO', '<cmd>RedmineOpenInBrowser<CR>', { desc = 'Redmine: open in browser' })
+vim.keymap.set('n', '<leader>rn', '<cmd>RedmineNewIssue<CR>', { desc = 'Redmine: new issue' })
 vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
 vim.keymap.set('n', '<leader>rb', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
 
