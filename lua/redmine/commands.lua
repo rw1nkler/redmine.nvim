@@ -398,6 +398,39 @@ function M.open_in_browser()
   end)
 end
 
+--- Extract an issue number from the current git branch name (e.g.
+--- "1234-fix-thing", "feature/1234-foo", "bugfix/GH-1234") and open it.
+--- Looks for a run of digits immediately preceded by "#", "-", "_", or
+--- "/", ignoring date-shaped tokens (YYYY-MM[-DD], e.g. the "2026" in
+--- "release/2026-09") so those aren't mistaken for an issue number;
+--- falls back to the first run of digits found anywhere.
+-- Exposed as M._issue_id_from_branch purely so unit tests can exercise the
+-- parsing logic without needing a real git repo.
+local function issue_id_from_branch(branch)
+  -- Blank out date-shaped tokens (YYYY-MM or YYYY-MM-DD) first, so a
+  -- branch like "release/2026-09" doesn't match "2026".
+  local clean = branch:gsub("%f[%d]%d%d%d%d%-%d%d%-?%d*%f[%D]", "")
+  return clean:match("[#%-_/](%d+)") or clean:match("(%d+)")
+end
+M._issue_id_from_branch = issue_id_from_branch
+
+function M.from_branch()
+  local out = vim.system({ "git", "rev-parse", "--abbrev-ref", "HEAD" }, { text = true }):wait()
+  if out.code ~= 0 then
+    vim.notify("Redmine: not in a git repository (or no current branch)", vim.log.levels.WARN)
+    return
+  end
+  local branch = vim.trim(out.stdout or "")
+
+  local id = issue_id_from_branch(branch)
+  if not id then
+    vim.notify("Redmine: no issue number found in branch '" .. branch .. "'", vim.log.levels.WARN)
+    return
+  end
+
+  require("redmine.ui.issue").open(tonumber(id))
+end
+
 function M.capabilities()
   with_client(function(client)
     capabilities.detect(client, function(state)
@@ -464,6 +497,7 @@ local function create_commands()
     RedmineNewIssue = function()
       M.new_issue()
     end,
+    RedmineFromBranch = M.from_branch,
     RedmineDebug = M.debug_toggle,
     RedmineLog = M.log,
   }

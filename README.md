@@ -145,6 +145,9 @@ issue or journal content.
                            a real instance that Redmine silently ignores
                            an explicit status_id at creation and always
                            uses the tracker's default status
+    :RedmineFromBranch     open the issue whose number appears in the
+                           current git branch name (e.g. "1234-fix-thing",
+                           "feature/1234-foo" -> issue #1234)
     :RedmineDebug          toggle capturing every REST API request/response
     :RedmineLog            open a live-updating buffer of captured API calls
 
@@ -264,8 +267,9 @@ vim.keymap.set('n', '<leader>rU', '<cmd>RedmineUnwatch<CR>', { desc = 'Redmine: 
 vim.keymap.set('n', '<leader>ri', '<cmd>RedmineCapabilities<CR>', { desc = 'Redmine: capabilities' })
 vim.keymap.set('n', '<leader>rO', '<cmd>RedmineOpenInBrowser<CR>', { desc = 'Redmine: open in browser' })
 vim.keymap.set('n', '<leader>rn', '<cmd>RedmineNewIssue<CR>', { desc = 'Redmine: new issue' })
+vim.keymap.set('n', '<leader>rb', '<cmd>RedmineFromBranch<CR>', { desc = 'Redmine: open issue from branch name' })
 vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
-vim.keymap.set('n', '<leader>rb', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
+vim.keymap.set('n', '<leader>rB', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
 
 -- Optional: label the prefix in which-key's popup instead of a generic one.
 local wk_ok, wk = pcall(require, 'which-key')
