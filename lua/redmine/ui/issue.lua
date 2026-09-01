@@ -257,6 +257,42 @@ local function pending_to_fields(pending)
   return fields, labels
 end
 
+--- Send whatever's currently staged on `buf` as a single bulk request,
+--- with confirmation listing every field that will change. This is the
+--- BufWriteCmd handler -- :w (or <C-s>/W, which just call vim.cmd.write())
+--- all funnel through here, matching every other redmine.nvim buffer's
+--- "save sends, with confirmation" convention.
+local function send_pending(buf, issue_id)
+  local pending = vim.b[buf].redmine_pending or {}
+  local fields, labels = pending_to_fields(pending)
+  if #labels == 0 then
+    vim.notify("Redmine: no pending changes", vim.log.levels.INFO)
+    return
+  end
+
+  local choice = vim.fn.confirm(
+    string.format("Send %d change(s) to #%d?\n\n%s", #labels, issue_id, table.concat(labels, "\n")),
+    "&Send\n&Cancel",
+    2
+  )
+  if choice ~= 1 then
+    return
+  end
+
+  require("redmine.ui.status").apply_changes(issue_id, fields, function(result)
+    if not result.ok then
+      vim.notify(
+        "Redmine: failed to send changes to #" .. issue_id .. " (" .. (result.error or "error") .. "). Your pending changes are preserved.",
+        vim.log.levels.ERROR
+      )
+      return
+    end
+    vim.notify("Redmine: updated #" .. issue_id, vim.log.levels.INFO)
+    vim.b[buf].redmine_pending = {}
+    M.open(issue_id)
+  end)
+end
+
 local function set_keymaps(buf, issue_id)
   local function map(lhs, fn, desc)
     vim.keymap.set("n", lhs, fn, { buffer = buf, silent = true, desc = desc })
@@ -368,34 +404,11 @@ local function set_keymaps(buf, issue_id)
   end, "Redmine: change category (staged)")
 
   map("W", function()
-    local pending = vim.b[buf].redmine_pending or {}
-    local fields, labels = pending_to_fields(pending)
-    if #labels == 0 then
-      vim.notify("Redmine: no pending changes", vim.log.levels.INFO)
-      return
-    end
+    vim.cmd.write()
+  end, "Redmine: send pending changes")
 
-    local choice = vim.fn.confirm(
-      string.format("Send %d change(s) to #%d?\n\n%s", #labels, issue_id, table.concat(labels, "\n")),
-      "&Send\n&Cancel",
-      2
-    )
-    if choice ~= 1 then
-      return
-    end
-
-    require("redmine.ui.status").apply_changes(issue_id, fields, function(result)
-      if not result.ok then
-        vim.notify(
-          "Redmine: failed to send changes to #" .. issue_id .. " (" .. (result.error or "error") .. "). Your pending changes are preserved.",
-          vim.log.levels.ERROR
-        )
-        return
-      end
-      vim.notify("Redmine: updated #" .. issue_id, vim.log.levels.INFO)
-      vim.b[buf].redmine_pending = {}
-      M.open(issue_id)
-    end)
+  map("<C-s>", function()
+    vim.cmd.write()
   end, "Redmine: send pending changes")
 
   map("U", function()
@@ -448,10 +461,24 @@ function M.open(issue_id)
     if not buf then
       -- listed=true so tabline plugins (barbar, etc.) show it as a tab,
       -- like the note/journal/description buffers already do.
+      -- acwrite (not nofile) so :w is interceptable via BufWriteCmd
+      -- instead of erroring outright -- staged field edits (s/p/a/t/c/D)
+      -- never touch the network themselves; :w is what actually sends
+      -- them, same "save sends, with confirmation" convention as every
+      -- other redmine.nvim buffer. 'modifiable' (toggled around each
+      -- programmatic render, see rerender()/M.open() below) is what
+      -- actually prevents hand-editing the rendered text, independent of
+      -- buftype.
       buf = vim.api.nvim_create_buf(true, false)
-      vim.bo[buf].buftype = "nofile"
+      vim.bo[buf].buftype = "acwrite"
       vim.bo[buf].swapfile = false
       vim.bo[buf].filetype = "redmine-issue"
+      vim.api.nvim_create_autocmd("BufWriteCmd", {
+        buffer = buf,
+        callback = function()
+          send_pending(buf, issue_id)
+        end,
+      })
       set_keymaps(buf, issue_id)
     end
     -- Renamed on every open/refresh in case the subject changed since the

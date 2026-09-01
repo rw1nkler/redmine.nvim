@@ -200,7 +200,7 @@ Issue buffer:
     c      stage a category change
     D      stage a description edit
     W      send all pending (staged) changes to Redmine in one request,
-           with confirmation listing what will change
+           with confirmation listing what will change (same as :w)
     U      discard all pending (staged) changes, with confirmation
     q      close (discards unsent pending changes, with confirmation if
            there are any)
@@ -208,8 +208,9 @@ Issue buffer:
 s/p/a/t/c/D never touch the network by themselves -- they only update
 what's shown in the buffer (marked distinctly via the RedminePending
 highlight group, with a "N pending changes" line near the top) and
-accumulate the edit locally. Nothing is sent to Redmine until `W`, which
-combines everything staged into a single request. This lets you change
+accumulate the edit locally. Nothing is sent to Redmine until you save
+the buffer (`:w`, `<C-s>`, or `W` -- all equivalent), which combines
+everything staged into a single request. This lets you change
 several fields (and/or the description) and review them together before
 committing, rather than each one going out individually.
 
