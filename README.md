@@ -222,6 +222,7 @@ vim.keymap.set('n', '<leader>rp', '<cmd>RedmineProject<CR>', { desc = 'Redmine: 
 vim.keymap.set('n', '<leader>ro', '<cmd>RedmineProjectOpen<CR>', { desc = 'Redmine: project open issues' })
 vim.keymap.set('n', '<leader>rs', '<cmd>RedmineSearch<CR>', { desc = 'Redmine: search' })
 vim.keymap.set('n', '<leader>rc', '<cmd>RedmineRecent<CR>', { desc = 'Redmine: recently updated' })
+vim.keymap.set('n', '<leader>ra', '<cmd>RedmineAssignedTo<CR>', { desc = 'Redmine: assigned to another user' })
 vim.keymap.set('n', '<leader>rf', '<cmd>RedmineRefresh<CR>', { desc = 'Redmine: refresh issue' })
 vim.keymap.set('n', '<leader>rd', '<cmd>RedmineDraft<CR>', { desc = 'Redmine: open draft' })
 vim.keymap.set('n', '<leader>rD', '<cmd>RedmineSendDraft<CR>', { desc = 'Redmine: send draft' })
