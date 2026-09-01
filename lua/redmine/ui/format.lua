@@ -55,6 +55,20 @@ local function named(field)
   end
 end
 
+--- Normalize CRLF/CR line endings to LF. Redmine can return text fields
+--- (descriptions, journal notes) with embedded \r\n -- observed directly:
+--- editing a description through this plugin causes Redmine's server to
+--- store \r\n even though we send plain \n. vim.split(text, "\n") alone
+--- then leaves a trailing \r on every resulting line, which Neovim
+--- displays as a literal ^M inside the buffer. Always normalize before
+--- splitting API text for display.
+function M.normalize_newlines(text)
+  if not text then
+    return text
+  end
+  return (text:gsub("\r\n", "\n"):gsub("\r", "\n"))
+end
+
 --- "2026-08-28T18:58:07Z" -> "2026-08-28 18:58". Exported so other
 --- modules (the issue buffer's journal headers) don't have to re-slice
 --- Redmine's raw ISO8601 timestamps themselves.
@@ -419,7 +433,7 @@ function M.issue_preview_lines(issue)
   if description == "" then
     return { "(no description)" }
   end
-  return vim.split(description, "\n")
+  return vim.split(M.normalize_newlines(description), "\n")
 end
 
 return M

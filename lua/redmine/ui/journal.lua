@@ -8,6 +8,7 @@ local issues_api = require("redmine.api.issues")
 local journals_api = require("redmine.api.journals")
 local capabilities = require("redmine.api.capabilities")
 local bufname = require("redmine.ui.bufname")
+local format = require("redmine.ui.format")
 
 local M = {}
 
@@ -123,7 +124,7 @@ function M.open_edit(issue_id, journal_id)
       require("redmine.ui.hints").map_show(buf)
     end
 
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(journal.notes or "", "\n"))
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(format.normalize_newlines(journal.notes or ""), "\n"))
     vim.bo[buf].modified = false
     vim.api.nvim_set_current_buf(buf)
   end)

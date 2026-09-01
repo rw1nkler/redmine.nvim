@@ -93,7 +93,7 @@ local function render(issue)
   hl(add("DESCRIPTION"), 0, #"DESCRIPTION", "RedmineSectionHeader")
   hl(add(RULE), 0, #RULE, "RedmineRule")
   add("")
-  for _, l in ipairs(vim.split(issue.description or "", "\n")) do
+  for _, l in ipairs(vim.split(format.normalize_newlines(issue.description or ""), "\n")) do
     add(l)
   end
 
@@ -120,7 +120,7 @@ local function render(issue)
       hl(header_line, #number + 1, #number + 1 + #author, "RedmineJournalAuthor")
       hl(header_line, #number + 1 + #author + 2, #number + 1 + #author + 2 + #date, "RedmineJournalDate")
       add("")
-      for _, l in ipairs(vim.split(journal.notes, "\n")) do
+      for _, l in ipairs(vim.split(format.normalize_newlines(journal.notes), "\n")) do
         add(l)
       end
       add("")
