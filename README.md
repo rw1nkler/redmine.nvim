@@ -130,6 +130,8 @@ issue or journal content.
     :RedmineWatch          watch the current issue
     :RedmineUnwatch        unwatch the current issue
     :RedmineCapabilities   show which API operations have been verified to work
+    :RedmineOpenInBrowser  open an issue in the system browser (current
+                           issue buffer, or prompts for an issue number)
     :RedmineDebug          toggle capturing every REST API request/response
     :RedmineLog            open a live-updating buffer of captured API calls
 
@@ -177,6 +179,7 @@ Issue buffer:
     [j     jump to previous journal entry
     w      toggle watch
     r      refresh from Redmine
+    o      open in the system browser
     s      change status
     p      change progress
     q      close
@@ -229,6 +232,7 @@ vim.keymap.set('n', '<leader>rD', '<cmd>RedmineSendDraft<CR>', { desc = 'Redmine
 vim.keymap.set('n', '<leader>rW', '<cmd>RedmineWatch<CR>', { desc = 'Redmine: watch issue' })
 vim.keymap.set('n', '<leader>rU', '<cmd>RedmineUnwatch<CR>', { desc = 'Redmine: unwatch issue' })
 vim.keymap.set('n', '<leader>ri', '<cmd>RedmineCapabilities<CR>', { desc = 'Redmine: capabilities' })
+vim.keymap.set('n', '<leader>rO', '<cmd>RedmineOpenInBrowser<CR>', { desc = 'Redmine: open in browser' })
 vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
 vim.keymap.set('n', '<leader>rb', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
 

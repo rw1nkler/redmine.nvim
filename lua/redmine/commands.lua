@@ -374,6 +374,24 @@ function M.refresh()
   require("redmine.ui.issue").open(issue_id)
 end
 
+--- Open an issue in the system browser. From an issue buffer, opens the
+--- current issue; otherwise prompts for an issue number.
+function M.open_in_browser()
+  local issue_id = current_issue_id()
+  if issue_id then
+    require("redmine.browser").open_issue(issue_id)
+    return
+  end
+  vim.ui.input({ prompt = "Open issue # in browser: " }, function(input)
+    local id = input and tonumber(input)
+    if not id then
+      vim.notify("Redmine: invalid issue number", vim.log.levels.WARN)
+      return
+    end
+    require("redmine.browser").open_issue(id)
+  end)
+end
+
 function M.capabilities()
   with_client(function(client)
     capabilities.detect(client, function(state)
@@ -436,6 +454,7 @@ local function create_commands()
     RedmineWatch = M.watch,
     RedmineUnwatch = M.unwatch,
     RedmineCapabilities = M.capabilities,
+    RedmineOpenInBrowser = M.open_in_browser,
     RedmineDebug = M.debug_toggle,
     RedmineLog = M.log,
   }

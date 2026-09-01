@@ -187,6 +187,10 @@ local function set_keymaps(buf, issue_id)
     require("redmine.ui.description").open_edit(issue_id)
   end, "Redmine: edit description")
 
+  map("o", function()
+    require("redmine.browser").open_issue(issue_id)
+  end, "Redmine: open in browser")
+
   map("w", function()
     require("redmine.ui.watched").toggle(issue_id)
   end, "Redmine: toggle watch")
