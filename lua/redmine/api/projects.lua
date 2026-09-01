@@ -51,4 +51,15 @@ function M.assignable_users(client, project_id, callback)
   end)
 end
 
+--- Issue categories defined for a project.
+function M.categories(client, project_id, callback)
+  client:get_all("/projects/" .. project_id .. "/issue_categories.json", nil, "issue_categories", function(result)
+    if not result.ok then
+      callback(result)
+      return
+    end
+    callback({ ok = true, categories = result.items })
+  end)
+end
+
 return M

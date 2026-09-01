@@ -195,6 +195,9 @@ Issue buffer:
     o      open in the system browser
     s      change status
     p      change progress
+    a      reassign (change assignee)
+    t      change tracker
+    c      change category
     q      close
 
 Each journal entry is a fold (standard Vim folding: `za` toggles the one

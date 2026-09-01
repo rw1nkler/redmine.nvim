@@ -207,6 +207,18 @@ local function set_keymaps(buf, issue_id)
     require("redmine.ui.status").change_progress(issue_id)
   end, "Redmine: change progress")
 
+  map("a", function()
+    require("redmine.ui.status").change_assignee(issue_id)
+  end, "Redmine: reassign")
+
+  map("t", function()
+    require("redmine.ui.status").change_tracker(issue_id)
+  end, "Redmine: change tracker")
+
+  map("c", function()
+    require("redmine.ui.status").change_category(issue_id)
+  end, "Redmine: change category")
+
   map("q", function()
     vim.api.nvim_buf_delete(buf, { force = true })
   end, "Redmine: close")
