@@ -187,18 +187,31 @@ Issue buffer:
     d      open existing draft
     S      send draft (with confirmation)
     e      edit the journal entry under the cursor (if supported)
-    D      edit the issue description (with confirmation)
     ]j     jump to next journal entry
     [j     jump to previous journal entry
     w      toggle watch
-    r      refresh from Redmine
+    r      refresh from Redmine (discards unsent pending changes, with
+           confirmation if there are any)
     o      open in the system browser
-    s      change status
-    p      change progress
-    a      reassign (change assignee)
-    t      change tracker
-    c      change category
-    q      close
+    s      stage a status change
+    p      stage a progress change
+    a      stage a reassign (change assignee)
+    t      stage a tracker change
+    c      stage a category change
+    D      stage a description edit
+    W      send all pending (staged) changes to Redmine in one request,
+           with confirmation listing what will change
+    U      discard all pending (staged) changes, with confirmation
+    q      close (discards unsent pending changes, with confirmation if
+           there are any)
+
+s/p/a/t/c/D never touch the network by themselves -- they only update
+what's shown in the buffer (marked distinctly via the RedminePending
+highlight group, with a "N pending changes" line near the top) and
+accumulate the edit locally. Nothing is sent to Redmine until `W`, which
+combines everything staged into a single request. This lets you change
+several fields (and/or the description) and review them together before
+committing, rather than each one going out individually.
 
 Each journal entry is a fold (standard Vim folding: `za` toggles the one
 under the cursor, `zo`/`zc` open/close it, `zR`/`zM` open/close all),

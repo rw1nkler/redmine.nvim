@@ -39,6 +39,12 @@ function M.setup()
     vim.api.nvim_set_hl(0, "RedmineJournalAuthor", vim.tbl_extend("force", { default = true }, identifier, { bold = true }))
   end
   vim.api.nvim_set_hl(0, "RedmineWatching", { default = true, link = "DiagnosticInfo" })
+  -- A field value that's been staged for change but not yet sent (bulk
+  -- edit -> single save flow). Linked to Todo: a real color distinct from
+  -- every status/priority group already in use, and -- unlike CursorLine/
+  -- Visual, rejected earlier for exactly this reason -- not a group
+  -- Neovim itself repaints reactively.
+  vim.api.nvim_set_hl(0, "RedminePending", { default = true, link = "Todo" })
 
   vim.api.nvim_set_hl(0, "RedmineProjectStatusActive", { default = true, link = "RedmineStatusOpen" })
   vim.api.nvim_set_hl(0, "RedmineProjectStatusClosed", { default = true, link = "RedmineStatusClosed" })

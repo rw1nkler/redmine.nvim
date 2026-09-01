@@ -1,8 +1,10 @@
 -- The issue buffer: read-only view of a single Redmine issue plus its
 -- journal, always fetched fresh from Redmine. No local issue/journal cache
--- is ever created; the only persistent buffer-local state is metadata
--- (issue id, journal ids) needed to act on it, and that lives only in
--- memory for the life of the buffer.
+-- is ever created for persistence -- the fetched issue is kept in
+-- buffer-local memory only for the life of the buffer, so field edits
+-- (status/tracker/category/assignee/progress/description) can be staged
+-- locally and reviewed before a single bulk send ('W'), rather than each
+-- one hitting the network the instant it's picked.
 
 local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
@@ -33,13 +35,28 @@ local function find_existing_buf(issue_id)
   return nil
 end
 
+local function pending_count(pending)
+  local n = 0
+  for _ in pairs(pending) do
+    n = n + 1
+  end
+  return n
+end
+
 local FIELD_LABEL_WIDTH = 11 -- e.g. "Assignee:" padded, so values line up
 
 --- Builds the issue buffer's lines plus a list of highlight instructions
 --- ({ line (0-indexed), col_start, col_end, hl_group }) to apply once the
 --- lines are in the buffer. Status/priority values reuse the exact same
 --- highlight groups as the issue picker, for a consistent color language.
-local function render(issue)
+---
+--- `pending` (buffer-local staged edits, see stage_change() below)
+--- overrides the corresponding field's displayed value and highlights it
+--- with RedminePending instead of its normal semantic color, regardless
+--- of which field it is -- one consistent "this hasn't been sent yet"
+--- signal.
+local function render(issue, pending)
+  pending = pending or {}
   local lines = {}
   local highlights = {}
   local journal_ranges = {}
@@ -68,8 +85,18 @@ local function render(issue)
   hl(add(RULE), 0, #RULE, "RedmineRule")
   add("")
 
+  local n_pending = pending_count(pending)
+  if n_pending > 0 then
+    local summary =
+      string.format("%d pending change%s -- W to send, U to discard", n_pending, n_pending == 1 and "" or "s")
+    hl(add(summary), 0, #summary, "RedminePending")
+    add("")
+  end
+
   field("Project:", issue.project and issue.project.name or "")
-  field("Status:", issue.status and issue.status.name or "", format.status_highlight(issue.status))
+
+  local status = pending.status or issue.status
+  field("Status:", status and status.name or "", pending.status and "RedminePending" or format.status_highlight(status))
 
   local priority_icon = format.priority_icon(issue.priority)
   field(
@@ -79,8 +106,21 @@ local function render(issue)
     priority_icon and (priority_icon .. " ") or nil
   )
 
-  field("Assignee:", issue.assigned_to and issue.assigned_to.name or "(none)")
-  field("Progress:", (issue.done_ratio or 0) .. "%")
+  local tracker = pending.tracker or issue.tracker
+  field("Tracker:", tracker and tracker.name or "", pending.tracker and "RedminePending" or nil)
+
+  local category = pending.category ~= nil and pending.category or issue.category
+  field("Category:", category and category.name or "(none)", pending.category ~= nil and "RedminePending" or nil)
+
+  local assignee = pending.assignee ~= nil and pending.assignee or issue.assigned_to
+  field(
+    "Assignee:",
+    assignee and assignee.name or "(none)",
+    pending.assignee ~= nil and "RedminePending" or nil
+  )
+
+  local progress = pending.progress ~= nil and pending.progress or (issue.done_ratio or 0)
+  field("Progress:", progress .. "%", pending.progress ~= nil and "RedminePending" or nil)
 
   if drafts.exists(issue.id) then
     field("Draft:", "yes (press d to open, S to send)", "RedmineDraft")
@@ -90,10 +130,12 @@ local function render(issue)
   end
 
   add("")
-  hl(add("DESCRIPTION"), 0, #"DESCRIPTION", "RedmineSectionHeader")
+  local desc_header = "DESCRIPTION" .. (pending.description ~= nil and " (pending)" or "")
+  hl(add(desc_header), 0, #desc_header, pending.description ~= nil and "RedminePending" or "RedmineSectionHeader")
   hl(add(RULE), 0, #RULE, "RedmineRule")
   add("")
-  for _, l in ipairs(vim.split(format.normalize_newlines(issue.description or ""), "\n")) do
+  local description = pending.description ~= nil and pending.description or (issue.description or "")
+  for _, l in ipairs(vim.split(format.normalize_newlines(description), "\n")) do
     add(l)
   end
 
@@ -129,6 +171,90 @@ local function render(issue)
   end
 
   return lines, journal_ranges, highlights
+end
+
+--- Journal entries fold, collapsing to a one-line summary; everything
+--- folds closed except the most recent entry. Folds are window-local and
+--- line numbers shift on every re-render, so this always clears old folds
+--- before recreating them from the current ranges.
+local function apply_folds(journal_ranges)
+  vim.wo.foldmethod = "manual"
+  vim.wo.foldtext = "v:lua.require('redmine.ui.issue')._foldtext()"
+  pcall(vim.cmd, "normal! zE")
+  for _, r in ipairs(journal_ranges) do
+    vim.cmd(string.format("%d,%dfold", r.start_line + 1, r.end_line + 1))
+  end
+  if #journal_ranges > 0 then
+    local last = journal_ranges[#journal_ranges]
+    pcall(vim.cmd, string.format("%dfoldopen", last.start_line + 1))
+  end
+end
+
+--- Re-render the buffer from its cached issue snapshot + pending staged
+--- edits, with no network request -- used after staging a field change.
+local function rerender(buf)
+  local issue = vim.b[buf].redmine_issue_data
+  local pending = vim.b[buf].redmine_pending or {}
+  local lines, journal_ranges, highlights = render(issue, pending)
+
+  vim.bo[buf].modifiable = true
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].modified = false
+  vim.b[buf].redmine_journal_ranges = journal_ranges
+
+  vim.api.nvim_buf_clear_namespace(buf, NS, 0, -1)
+  for _, h in ipairs(highlights) do
+    vim.api.nvim_buf_set_extmark(buf, NS, h.line, h.col_start, { end_col = h.col_end, hl_group = h.hl_group })
+  end
+
+  if vim.api.nvim_get_current_buf() == buf then
+    apply_folds(journal_ranges)
+  end
+end
+
+--- Stage a field change (in memory only) and re-render to show it, without
+--- sending anything to Redmine yet.
+local function stage_change(buf, field_name, value)
+  local pending = vim.b[buf].redmine_pending or {}
+  pending[field_name] = value
+  vim.b[buf].redmine_pending = pending
+  rerender(buf)
+end
+
+--- Translate staged field values into Redmine's raw PUT field names.
+local function pending_to_fields(pending)
+  local fields = {}
+  local labels = {}
+  if pending.status then
+    fields.status_id = pending.status.id
+    table.insert(labels, "Status: " .. pending.status.name)
+  end
+  if pending.tracker then
+    fields.tracker_id = pending.tracker.id
+    table.insert(labels, "Tracker: " .. pending.tracker.name)
+  end
+  if pending.category ~= nil then
+    -- A Lua table field set to nil is simply absent from the encoded
+    -- JSON (Redmine then leaves the field unchanged) -- verified directly
+    -- that clearing category/assignee on Redmine 6.1.4 requires an
+    -- explicit empty string; a JSON `null` is silently ignored too.
+    fields.category_id = pending.category.id or ""
+    table.insert(labels, "Category: " .. pending.category.name)
+  end
+  if pending.assignee ~= nil then
+    fields.assigned_to_id = pending.assignee.id or ""
+    table.insert(labels, "Assignee: " .. pending.assignee.name)
+  end
+  if pending.progress ~= nil then
+    fields.done_ratio = pending.progress
+    table.insert(labels, "Progress: " .. pending.progress .. "%")
+  end
+  if pending.description ~= nil then
+    fields.description = pending.description
+    table.insert(labels, "Description: (edited)")
+  end
+  return fields, labels
 end
 
 local function set_keymaps(buf, issue_id)
@@ -184,8 +310,12 @@ local function set_keymaps(buf, issue_id)
   end, "Redmine: jump to previous journal entry")
 
   map("D", function()
-    require("redmine.ui.description").open_edit(issue_id)
-  end, "Redmine: edit description")
+    local pending = vim.b[buf].redmine_pending or {}
+    require("redmine.ui.description").open_edit(issue_id, function(text)
+      stage_change(buf, "description", text)
+      vim.notify("Redmine: description staged (W to send, U to discard)", vim.log.levels.INFO)
+    end, pending.description)
+  end, "Redmine: edit description (staged)")
 
   map("o", function()
     require("redmine.browser").open_issue(issue_id)
@@ -196,37 +326,110 @@ local function set_keymaps(buf, issue_id)
   end, "Redmine: toggle watch")
 
   map("r", function()
+    local pending = vim.b[buf].redmine_pending or {}
+    if pending_count(pending) > 0 then
+      local choice =
+        vim.fn.confirm(string.format("Discard %d unsent change(s) and refresh from Redmine?", pending_count(pending)), "&Discard && Refresh\n&Cancel", 2)
+      if choice ~= 1 then
+        return
+      end
+    end
     M.open(issue_id)
   end, "Redmine: refresh")
 
   map("s", function()
-    require("redmine.ui.status").change_status(issue_id)
-  end, "Redmine: change status")
+    require("redmine.ui.status").pick_status(issue_id, function(status)
+      stage_change(buf, "status", status)
+    end)
+  end, "Redmine: change status (staged)")
 
   map("p", function()
-    require("redmine.ui.status").change_progress(issue_id)
-  end, "Redmine: change progress")
+    require("redmine.ui.status").pick_progress(issue_id, function(progress)
+      stage_change(buf, "progress", progress)
+    end)
+  end, "Redmine: change progress (staged)")
 
   map("a", function()
-    require("redmine.ui.status").change_assignee(issue_id)
-  end, "Redmine: reassign")
+    require("redmine.ui.status").pick_assignee(issue_id, function(assignee)
+      stage_change(buf, "assignee", assignee)
+    end)
+  end, "Redmine: reassign (staged)")
 
   map("t", function()
-    require("redmine.ui.status").change_tracker(issue_id)
-  end, "Redmine: change tracker")
+    require("redmine.ui.status").pick_tracker(issue_id, function(tracker)
+      stage_change(buf, "tracker", tracker)
+    end)
+  end, "Redmine: change tracker (staged)")
 
   map("c", function()
-    require("redmine.ui.status").change_category(issue_id)
-  end, "Redmine: change category")
+    require("redmine.ui.status").pick_category(issue_id, function(category)
+      stage_change(buf, "category", category)
+    end)
+  end, "Redmine: change category (staged)")
+
+  map("W", function()
+    local pending = vim.b[buf].redmine_pending or {}
+    local fields, labels = pending_to_fields(pending)
+    if #labels == 0 then
+      vim.notify("Redmine: no pending changes", vim.log.levels.INFO)
+      return
+    end
+
+    local choice = vim.fn.confirm(
+      string.format("Send %d change(s) to #%d?\n\n%s", #labels, issue_id, table.concat(labels, "\n")),
+      "&Send\n&Cancel",
+      2
+    )
+    if choice ~= 1 then
+      return
+    end
+
+    require("redmine.ui.status").apply_changes(issue_id, fields, function(result)
+      if not result.ok then
+        vim.notify(
+          "Redmine: failed to send changes to #" .. issue_id .. " (" .. (result.error or "error") .. "). Your pending changes are preserved.",
+          vim.log.levels.ERROR
+        )
+        return
+      end
+      vim.notify("Redmine: updated #" .. issue_id, vim.log.levels.INFO)
+      vim.b[buf].redmine_pending = {}
+      M.open(issue_id)
+    end)
+  end, "Redmine: send pending changes")
+
+  map("U", function()
+    local pending = vim.b[buf].redmine_pending or {}
+    local n = pending_count(pending)
+    if n == 0 then
+      vim.notify("Redmine: no pending changes", vim.log.levels.INFO)
+      return
+    end
+    local choice = vim.fn.confirm(string.format("Discard %d unsent change(s)?", n), "&Discard\n&Cancel", 2)
+    if choice ~= 1 then
+      return
+    end
+    vim.b[buf].redmine_pending = {}
+    rerender(buf)
+  end, "Redmine: discard pending changes")
 
   map("q", function()
+    local pending = vim.b[buf].redmine_pending or {}
+    if pending_count(pending) > 0 then
+      local choice = vim.fn.confirm(string.format("Discard %d unsent change(s) and close?", pending_count(pending)), "&Discard && Close\n&Cancel", 2)
+      if choice ~= 1 then
+        return
+      end
+    end
     vim.api.nvim_buf_delete(buf, { force = true })
   end, "Redmine: close")
 
   require("redmine.ui.hints").map_show(buf)
 end
 
---- Open (or refresh) the buffer for `issue_id`. Always fetches fresh data.
+--- Open (or refresh) the buffer for `issue_id`. Always fetches fresh data
+--- and discards any pending staged edits (a refresh means "start over from
+--- what Redmine actually has").
 function M.open(issue_id)
   local client, err = redmine.get_client()
   if not client then
@@ -255,13 +458,16 @@ function M.open(issue_id)
     -- buffer was first created.
     pcall(vim.api.nvim_buf_set_name, buf, buf_name(issue_id, issue.subject))
 
-    local lines, journal_ranges, highlights = render(issue)
+    vim.b[buf].redmine_kind = "issue"
+    vim.b[buf].redmine_issue_id = issue_id
+    vim.b[buf].redmine_issue_data = issue
+    vim.b[buf].redmine_pending = {}
+
+    local lines, journal_ranges, highlights = render(issue, {})
     vim.bo[buf].modifiable = true
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
     vim.bo[buf].modifiable = false
     vim.bo[buf].modified = false
-    vim.b[buf].redmine_kind = "issue"
-    vim.b[buf].redmine_issue_id = issue_id
     vim.b[buf].redmine_journal_ranges = journal_ranges
 
     vim.api.nvim_buf_clear_namespace(buf, NS, 0, -1)
@@ -276,22 +482,7 @@ function M.open(issue_id)
     vim.wo.linebreak = true
     vim.wo.breakindent = true
 
-    -- Make each journal entry foldable (za/zo/zc/zM/zR), so a long
-    -- discussion can be collapsed down to one summary line per note.
-    -- Folds are window-local and line numbers shift on every refresh, so
-    -- clear old folds before recreating them from the current ranges.
-    -- Default: everything folded except the most recent entry, so you land
-    -- on the latest discussion instead of a wall of old notes.
-    vim.wo.foldmethod = "manual"
-    vim.wo.foldtext = "v:lua.require('redmine.ui.issue')._foldtext()"
-    pcall(vim.cmd, "normal! zE")
-    for _, r in ipairs(journal_ranges) do
-      vim.cmd(string.format("%d,%dfold", r.start_line + 1, r.end_line + 1))
-    end
-    if #journal_ranges > 0 then
-      local last = journal_ranges[#journal_ranges]
-      pcall(vim.cmd, string.format("%dfoldopen", last.start_line + 1))
-    end
+    apply_folds(journal_ranges)
 
     -- Only mark the watched issue as seen once it has actually been fetched
     -- and displayed successfully, per the plan's "what counts as seen".

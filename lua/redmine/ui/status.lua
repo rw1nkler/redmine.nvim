@@ -1,7 +1,11 @@
--- Issue field editing: status, progress, tracker, category, assignee.
--- Valid ids (status/tracker/category/assignee) are always fetched fresh
--- from Redmine rather than hard-coded, since they're project/workflow
--- specific.
+-- Issue field pickers (status, progress, tracker, category, assignee) and
+-- the shared "apply a set of field changes" call. Valid ids are always
+-- fetched fresh from Redmine rather than hard-coded, since they're
+-- project/workflow specific.
+--
+-- These are pure "pick a value, hand it to a callback" functions -- they
+-- never PUT anything themselves. The issue buffer (issue.lua) decides what
+-- to do with the picked value: stage it for a later bulk send.
 
 local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
@@ -10,25 +14,20 @@ local picker = require("redmine.ui.picker")
 
 local M = {}
 
-local function do_update(issue_id, fields)
+--- Actually PUT a set of field changes to an issue in one request. fields
+--- uses Redmine's raw field names (status_id, tracker_id, category_id,
+--- assigned_to_id, done_ratio, description, ...).
+function M.apply_changes(issue_id, fields, callback)
   local client, err = redmine.get_client()
   if not client then
-    vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
+    callback({ ok = false, error = err })
     return
   end
-
-  issues_api.update(client, issue_id, fields, function(result)
-    if not result.ok then
-      vim.notify("Redmine: failed to update #" .. issue_id .. " (" .. (result.error or "error") .. ")", vim.log.levels.ERROR)
-      return
-    end
-    vim.notify("Redmine: updated #" .. issue_id, vim.log.levels.INFO)
-    require("redmine.ui.issue").open(issue_id)
-  end)
+  issues_api.update(client, issue_id, fields, callback)
 end
 
 --- Fetch the issue's project id, then hand it (plus the client) to `fn`.
---- Several of these edits (assignee/tracker/category) need to know which
+--- Several of these pickers (assignee/tracker/category) need to know which
 --- project the issue belongs to before they can fetch the right choices.
 local function with_project(issue_id, fn)
   local client, err = redmine.get_client()
@@ -45,7 +44,8 @@ local function with_project(issue_id, fn)
   end)
 end
 
-function M.change_status(issue_id)
+--- on_select(status) -- status = { id, name, is_closed }
+function M.pick_status(issue_id, on_select)
   local client, err = redmine.get_client()
   if not client then
     vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
@@ -57,20 +57,18 @@ function M.change_status(issue_id)
       vim.notify("Redmine: failed to fetch statuses", vim.log.levels.ERROR)
       return
     end
-
     picker.pick(result.statuses, {
       prompt = "New status for #" .. issue_id,
       format_item = function(s)
         return s.name
       end,
-      on_select = function(choice)
-        do_update(issue_id, { status_id = choice.id })
-      end,
+      on_select = on_select,
     })
   end)
 end
 
-function M.change_progress(issue_id)
+--- on_select(progress) -- a number 0-100
+function M.pick_progress(issue_id, on_select)
   vim.ui.input({ prompt = "New progress (0-100) for #" .. issue_id .. ": " }, function(input)
     if not input then
       return
@@ -80,11 +78,12 @@ function M.change_progress(issue_id)
       vim.notify("Redmine: progress must be a number between 0 and 100", vim.log.levels.ERROR)
       return
     end
-    do_update(issue_id, { done_ratio = math.floor(value) })
+    on_select(math.floor(value))
   end)
 end
 
-function M.change_tracker(issue_id)
+--- on_select(tracker) -- tracker = { id, name }
+function M.pick_tracker(issue_id, on_select)
   with_project(issue_id, function(client, project_id)
     projects_api.trackers(client, project_id, function(result)
       if not result.ok or #result.trackers == 0 then
@@ -96,15 +95,14 @@ function M.change_tracker(issue_id)
         format_item = function(t)
           return t.name
         end,
-        on_select = function(tracker)
-          do_update(issue_id, { tracker_id = tracker.id })
-        end,
+        on_select = on_select,
       })
     end)
   end)
 end
 
-function M.change_category(issue_id)
+--- on_select(category) -- category = { id, name } or { id = nil, name = "(none)" }
+function M.pick_category(issue_id, on_select)
   with_project(issue_id, function(client, project_id)
     projects_api.categories(client, project_id, function(result)
       if not result.ok then
@@ -124,19 +122,18 @@ function M.change_category(issue_id)
         format_item = function(c)
           return c.name
         end,
-        on_select = function(category)
-          do_update(issue_id, { category_id = category.id })
-        end,
+        on_select = on_select,
       })
     end)
   end)
 end
 
-function M.change_assignee(issue_id)
+--- on_select(assignee) -- assignee = { id, name } or { id = nil, name = "(unassigned)" }
+function M.pick_assignee(issue_id, on_select)
   with_project(issue_id, function(client, project_id)
     projects_api.assignable_users(client, project_id, function(result)
       if not result.ok then
-        vim.notify("Redmine: failed to fetch " .. project_id .. "'s members", vim.log.levels.ERROR)
+        vim.notify("Redmine: failed to fetch this project's members", vim.log.levels.ERROR)
         return
       end
       local choices = { { id = nil, name = "(unassigned)" } }
@@ -148,9 +145,7 @@ function M.change_assignee(issue_id)
         format_item = function(u)
           return u.name
         end,
-        on_select = function(assignee)
-          do_update(issue_id, { assigned_to_id = assignee.id })
-        end,
+        on_select = on_select,
       })
     end)
   end)
