@@ -43,13 +43,6 @@ require("redmine").setup({
   draft_indicator = "[draft]",
   picker = "auto",          -- "auto" | "telescope" | "native"
 
-  -- Off by default (falls back to vim.ui.input, a plain command-line
-  -- prompt). When true, free-text entry (currently :RedmineNewIssue's
-  -- subject step) uses a Telescope-native prompt instead -- matches the
-  -- visual style of the rest of the flow, and supports "-" back-
-  -- navigation (which vim.ui.input cannot).
-  telescope_input = false,
-
   -- Off by default. When true, issue pickers show a Telescope preview
   -- pane (description + key metadata) for the highlighted entry. Uses
   -- data already present in the list response, so no extra request per

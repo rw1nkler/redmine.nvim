@@ -19,7 +19,6 @@ local projects_api = require("redmine.api.projects")
 local project_ui = require("redmine.ui.project")
 local picker = require("redmine.ui.picker")
 local bufname = require("redmine.ui.bufname")
-local config = require("redmine.config")
 
 local M = {}
 
@@ -163,19 +162,13 @@ local function pick_priority(client, project, tracker, subject, on_back)
 end
 
 local function ask_subject(client, project, tracker, on_back)
-  local function on_submit(subject)
+  picker.ask("Subject", function(subject)
     if not subject or subject:match("^%s*$") then
       vim.notify("Redmine: subject is required", vim.log.levels.WARN)
       return
     end
     pick_priority(client, project, tracker, subject, on_back)
-  end
-
-  if config.get().telescope_input then
-    picker.ask("Subject", on_submit, { on_back = on_back })
-  else
-    vim.ui.input({ prompt = "Subject: " }, on_submit)
-  end
+  end, { on_back = on_back })
 end
 
 local function pick_tracker(client, project, on_back)

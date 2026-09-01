@@ -12,13 +12,6 @@ local defaults = {
   draft_indicator = "[draft]",
   picker = "auto", -- "auto" | "telescope" | "native"
 
-  -- Off by default (falls back to vim.ui.input, a plain command-line
-  -- prompt): use a Telescope-native prompt for free-text entry (currently
-  -- just :RedmineNewIssue's subject step), matching the visual style of
-  -- the rest of the picker flow. Also supports "-" back-navigation, which
-  -- vim.ui.input cannot.
-  telescope_input = false,
-
   -- Off by default: show a Telescope preview pane (issue description +
   -- key metadata) alongside the issue picker. Uses data already present
   -- in the list response -- no extra request per entry. Toggle visibility
