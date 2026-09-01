@@ -173,6 +173,57 @@ function M.pick(items, opts)
   end
 end
 
+--- Free-text input rendered as a Telescope prompt -- matches the visual
+--- style of the surrounding pickers, unlike vim.ui.input's plain
+--- command-line dialog, and (unlike vim.ui.input) supports "-" back-
+--- navigation. There's no results list: the finder is empty, and <CR>
+--- reads whatever's currently typed into the prompt itself via
+--- action_state.get_current_line() instead of a selected entry.
+--- Falls back to vim.ui.input when Telescope isn't installed/enabled.
+--- opts = { on_back() }
+function M.ask(prompt, on_submit, opts)
+  opts = opts or {}
+
+  if not has_telescope() then
+    vim.ui.input({ prompt = prompt .. ": " }, function(text)
+      if text and text ~= "" then
+        on_submit(text)
+      end
+    end)
+    return
+  end
+
+  local pickers = require("telescope.pickers")
+  local finders = require("telescope.finders")
+  local sorters = require("telescope.sorters")
+  local actions = require("telescope.actions")
+  local action_state = require("telescope.actions.state")
+
+  pickers
+    .new({}, {
+      prompt_title = prompt,
+      finder = finders.new_table({ results = {} }),
+      sorter = sorters.empty(),
+      attach_mappings = function(prompt_bufnr, map)
+        actions.select_default:replace(function()
+          local text = action_state.get_current_line()
+          actions.close(prompt_bufnr)
+          if text and text ~= "" then
+            on_submit(text)
+          end
+        end)
+        if opts.on_back then
+          map("n", "-", function()
+            actions.close(prompt_bufnr)
+            opts.on_back()
+          end)
+        end
+        return true
+      end,
+    })
+    :find()
+end
+
 --- opts = {
 ---   prompt, on_select(issue), on_watch_toggle(issue), updated = bool,
 ---   on_back() (Telescope only: "-" in normal mode returns to whatever
