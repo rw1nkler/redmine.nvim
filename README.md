@@ -139,8 +139,12 @@ issue or journal content.
     :RedmineCapabilities   show which API operations have been verified to work
     :RedmineOpenInBrowser  open an issue in the system browser (current
                            issue buffer, or prompts for an issue number)
-    :RedmineNewIssue       create a new issue (pick project, tracker, then
-                           subject + a description compose buffer)
+    :RedmineNewIssue       create a new issue: project, tracker, subject,
+                           priority, assignee, then a description compose
+                           buffer. Status isn't offered -- verified against
+                           a real instance that Redmine silently ignores
+                           an explicit status_id at creation and always
+                           uses the tracker's default status
     :RedmineDebug          toggle capturing every REST API request/response
     :RedmineLog            open a live-updating buffer of captured API calls
 

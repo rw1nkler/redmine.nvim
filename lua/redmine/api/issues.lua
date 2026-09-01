@@ -88,6 +88,18 @@ function M.update(client, id, fields, callback)
   end)
 end
 
+--- Fetch the priorities available on this Redmine instance, used to avoid
+--- hard-coding priority IDs (e.g. for issue creation).
+function M.priorities(client, callback)
+  client:request({ method = "GET", path = "/enumerations/issue_priorities.json" }, function(result)
+    if not result.ok then
+      callback(result)
+      return
+    end
+    callback({ ok = true, priorities = result.body.issue_priorities or {} })
+  end)
+end
+
 --- Fetch the statuses available on this Redmine instance, used to avoid
 --- hard-coding status IDs when editing an issue's status.
 function M.statuses(client, callback)
