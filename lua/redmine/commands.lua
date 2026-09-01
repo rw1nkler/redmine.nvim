@@ -114,6 +114,64 @@ function M.search(on_back)
   })
 end
 
+--- Search another user's issues. Redmine's /users.json requires admin
+--- rights (returns 403 for an ordinary API key), so there's no reliable
+--- way to look up an arbitrary username -> id. Instead: sample the 100
+--- most-recently-updated issues to collect the set of assignees actually
+--- visible to this API key, let the user pick one, then fetch that
+--- person's full issue list via the real assigned_to_id filter (global,
+--- not limited to the sample). Someone whose only issues are outside that
+--- recent-100 sample won't show up in the picker -- a real limitation,
+--- not a bug, given the permission constraint.
+function M.assigned_to(on_back)
+  with_client(function(client)
+    issues_api.list(client, { status_id = "*", limit = 100, sort = "updated_on:desc" }, function(result)
+      if not result.ok then
+        vim.notify("Redmine: failed to fetch issues to build an assignee list", vim.log.levels.ERROR)
+        return
+      end
+
+      local seen = {}
+      local assignees = {}
+      for _, issue in ipairs(result.issues) do
+        local a = issue.assigned_to
+        if a and not seen[a.id] then
+          seen[a.id] = true
+          table.insert(assignees, a)
+        end
+      end
+      table.sort(assignees, function(x, y)
+        return x.name < y.name
+      end)
+
+      if #assignees == 0 then
+        vim.notify("Redmine: no assigned issues found to build an assignee list from", vim.log.levels.INFO)
+        return
+      end
+
+      picker.pick(assignees, {
+        prompt = "Assigned To",
+        empty_message = "Redmine: no assignees found",
+        format_item = function(a)
+          return a.name
+        end,
+        on_back = on_back,
+        on_select = function(assignee)
+          issues_api.list_all(client, { assigned_to_id = assignee.id, status_id = "*", sort = "updated_on:desc" }, function(r2)
+            if not r2.ok then
+              vim.notify("Redmine: failed to fetch issues for " .. assignee.name, vim.log.levels.ERROR)
+              return
+            end
+            show_issues(r2.issues, "Assigned to " .. assignee.name, function()
+              M.assigned_to(on_back)
+            end)
+          end)
+        end,
+      })
+    end)
+  end)
+end
+
 --- on_back here means "back to the project list" (or further up, e.g. the
 --- main menu, if that's what was threaded into M.project()).
 local function project_submenu(project, on_back)
@@ -130,7 +188,7 @@ local function project_submenu(project, on_back)
     on_select = function(choice)
     with_client(function(client)
       if choice == "My open issues" then
-        issues_api.list(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", limit = 100 }, function(result)
+        issues_api.list(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", limit = 100, sort = "updated_on:desc" }, function(result)
           if result.ok then
             show_issues(result.issues, project.name .. " \u{2014} My Open Issues", back_to_submenu)
           end
@@ -178,7 +236,7 @@ end
 function M.project_open(project, on_back)
   local function fetch(p, back_to)
     with_client(function(client)
-      issues_api.list_all(client, { project_id = p.id, status_id = "open" }, function(result)
+      issues_api.list_all(client, { project_id = p.id, status_id = "open", sort = "updated_on:desc" }, function(result)
         if not result.ok then
           vim.notify("Redmine: failed to fetch open issues", vim.log.levels.ERROR)
           return
@@ -204,7 +262,7 @@ end
 --- :Redmine -- the main entry point. Every view it opens gets "-" wired
 --- back to this menu.
 function M.main()
-  picker.pick({ "My open issues", "Watched issues", "Recently updated", "Project..." }, {
+  picker.pick({ "My open issues", "Watched issues", "Recently updated", "Assigned to...", "Project..." }, {
     prompt = "Redmine",
     format_item = function(c)
       return c
@@ -216,6 +274,8 @@ function M.main()
         M.watched(M.main)
       elseif choice == "Recently updated" then
         M.recent(M.main)
+      elseif choice == "Assigned to..." then
+        M.assigned_to(M.main)
       elseif choice == "Project..." then
         M.project(M.main)
       end
@@ -363,6 +423,9 @@ local function create_commands()
     end,
     RedmineSearch = function()
       M.search()
+    end,
+    RedmineAssignedTo = function()
+      M.assigned_to()
     end,
     RedmineRecent = function()
       M.recent()

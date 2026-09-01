@@ -122,6 +122,8 @@ issue or journal content.
     :RedmineSearch         subject search (a pure-digit query also does an
                            exact issue-number lookup, merged into results)
     :RedmineRecent         recently updated issues
+    :RedmineAssignedTo     pick another user (from recently-active issues'
+                           assignees) and see their full issue list
     :RedmineRefresh        refresh the current issue buffer from Redmine
     :RedmineDraft          open a local draft note
     :RedmineSendDraft      send a local draft note (with confirmation)
@@ -130,6 +132,21 @@ issue or journal content.
     :RedmineCapabilities   show which API operations have been verified to work
     :RedmineDebug          toggle capturing every REST API request/response
     :RedmineLog            open a live-updating buffer of captured API calls
+
+Every issue list the plugin fetches (My Issues, Recent, search, project
+submenu results, `:RedmineAssignedTo`) is sorted most-recently-updated
+first by default -- on top of that, `s` in the picker still opens the
+interactive "Sort by" menu (see Keymaps below) if you want a different
+order for that view.
+
+`:RedmineAssignedTo` works around Redmine's `/users.json` endpoint
+requiring admin rights (an ordinary API key gets 403, so there's no
+reliable username -> id lookup): it samples the 100 most-recently-updated
+issues to build the list of assignees to choose from, then fetches the
+selected person's *complete* issue list via the real `assigned_to_id`
+filter (not limited to that sample). One consequence: someone whose only
+issues haven't been touched recently won't appear as a candidate, even
+though they exist -- a permission-driven limitation, not a bug.
 
 ## Keymaps
 

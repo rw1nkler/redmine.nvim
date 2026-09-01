@@ -283,8 +283,11 @@ local function live_subject_finder(extra_query)
         end
 
         pending = pending + 1
-        local query =
-          vim.tbl_extend("force", { subject = "~" .. prompt, status_id = "*", limit = 50 }, extra_query or {})
+        local query = vim.tbl_extend(
+          "force",
+          { subject = "~" .. prompt, status_id = "*", limit = 50, sort = "updated_on:desc" },
+          extra_query or {}
+        )
         issues_api.list(client, query, function(result)
           if this_generation ~= generation then
             done_one()
@@ -344,7 +347,7 @@ function M.live_search_issues(opts)
       end
       local filter = vim.tbl_extend(
         "force",
-        { subject = "~" .. query, status_id = "*", limit = 100 },
+        { subject = "~" .. query, status_id = "*", limit = 100, sort = "updated_on:desc" },
         opts.project_id and { project_id = opts.project_id } or {}
       )
       issues_api.list(client, filter, function(result)
