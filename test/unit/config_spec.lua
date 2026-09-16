@@ -9,6 +9,7 @@ local ENV_KEYS = {
   "REDMINE_USER_CMD",
   "REDMINE_PASSWORD_CMD",
   "REDMINE_API_KEY_CMD",
+  "REDMINE_CREDENTIALS_CMD",
 }
 
 describe("redmine.config", function()
@@ -120,6 +121,44 @@ describe("redmine.config", function()
     end)
   end)
 
+  describe("credentials_cmd", function()
+    it("fills in url/user/password/api_key from one shared JSON command, invoked only once", function()
+      local marker = vim.fn.tempname()
+      local json = '{"url":"http://shared","user":"shared-user","password":"shared-pw","api_key":"shared-key"}'
+      config.setup({ credentials_cmd = "echo x >> " .. marker .. " && printf '" .. json .. "'" })
+
+      local cfg = config.resolve()
+      assert.equals("http://shared", cfg.url)
+      assert.equals("shared-user", cfg.user)
+      assert.equals("shared-pw", cfg.password)
+      assert.equals("shared-key", cfg.api_key)
+      assert.equals(1, #vim.fn.readfile(marker))
+    end)
+
+    it("a literal value or a field's own *_cmd wins over credentials_cmd", function()
+      config.setup({
+        url = "http://literal",
+        user_cmd = "printf 'from-user-cmd'",
+        credentials_cmd = "printf '{\"url\":\"http://shared\",\"user\":\"shared-user\",\"password\":\"shared-pw\",\"api_key\":\"shared-key\"}'",
+      })
+      local cfg = config.resolve()
+      assert.equals("http://literal", cfg.url)
+      assert.equals("from-user-cmd", cfg.user)
+      assert.equals("shared-pw", cfg.password)
+      assert.equals("shared-key", cfg.api_key)
+    end)
+
+    it("returns a plain error when the command's output isn't a JSON object, without raising", function()
+      config.setup({ credentials_cmd = "printf 'not json'" })
+      local cfg, err
+      assert.has_no.errors(function()
+        cfg, err = config.resolve()
+      end)
+      assert.is_nil(cfg)
+      assert.truthy(err:match("^redmine: credentials_cmd did not print a JSON object"))
+    end)
+  end)
+
   describe("is_configured()", function()
     it("is true when url and credentials all come from commands, without running them", function()
       config.setup({
@@ -139,6 +178,11 @@ describe("redmine.config", function()
     it("is false when url has neither a literal value nor url_cmd", function()
       config.setup({ user = "dev", password = "pw", api_key = "key" })
       assert.is_false(config.is_configured())
+    end)
+
+    it("is true when everything comes from credentials_cmd alone", function()
+      config.setup({ credentials_cmd = "exit 1" }) -- would fail if run; is_configured() must not run it
+      assert.is_true(config.is_configured())
     end)
   end)
 end)

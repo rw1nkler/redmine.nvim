@@ -83,6 +83,8 @@ The authentication implementation should be isolated behind an API client interf
 
 In addition to literal env vars, each of REDMINE_URL, REDMINE_USER, REDMINE_PASSWORD, REDMINE_API_KEY can instead be supplied via a `*_CMD` counterpart (REDMINE_URL_CMD, REDMINE_USER_CMD, REDMINE_PASSWORD_CMD, REDMINE_API_KEY_CMD) or the matching `setup()` option (`url_cmd`, `user_cmd`, `password_cmd`, `api_key_cmd`): a shell command whose trimmed stdout is used as the value, so the secret (or an internal hostname) itself never has to sit in a dotfile. Resolved once per session and cached in memory; never logged or written to disk. A literal value always wins over its `_cmd` counterpart if both are set.
 
+For a secret-store CLI that's slow to start up (e.g. Bitwarden's `bw`), REDMINE_CREDENTIALS_CMD / `credentials_cmd` runs a single command that prints one JSON object covering any of url/user/password/api_key, invoked at most once per session regardless of how many fields pull from it -- avoiding four separate slow process spawns. It only fills in a field with neither a literal value nor its own `*_cmd`.
+
 The implementation must never log:
 
 - passwords

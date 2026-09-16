@@ -46,6 +46,20 @@ REDMINE_API_KEY_CMD=security find-generic-password -s redmine -w
 `REDMINE_PASSWORD` / `REDMINE_API_KEY` always wins over its `_CMD`
 counterpart if both are set.
 
+If your secret-store CLI is slow to start up (e.g. `bw`), running it four
+times -- once per field -- adds up. `REDMINE_CREDENTIALS_CMD` (or the
+`credentials_cmd` `setup()` option) runs a single command that prints one
+JSON object covering any of `url`/`user`/`password`/`api_key`, and is only
+invoked once per session no matter how many fields pull from it:
+
+```
+REDMINE_CREDENTIALS_CMD=bw get item Redmine | jq -c '{url: (.fields[]|select(.name=="url").value), user: .login.username, password: .login.password, api_key: (.fields[]|select(.name=="api_key").value)}'
+```
+
+It's only used to fill in a field that has no literal value and no
+field-specific `_cmd` of its own -- you can still override just one field
+with its own `_cmd`, or a literal, alongside it.
+
 Or call `setup()` explicitly (e.g. from your Neovim config), which takes
 precedence over env vars:
 
@@ -61,6 +75,8 @@ require("redmine").setup({
   -- user_cmd = "pass show redmine/user",
   -- password_cmd = "pass show redmine/password",
   -- api_key_cmd = "pass show redmine/api_key",
+  -- Or one shared command printing {"url":..,"user":..,"password":..,"api_key":..}:
+  -- credentials_cmd = "bw get item Redmine | jq -c '{...}'",
 
   http_timeout = 15,        -- seconds
   refresh_interval = 300,   -- seconds; watched-issue check timer, 0 disables it

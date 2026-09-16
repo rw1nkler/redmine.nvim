@@ -16,6 +16,14 @@ local defaults = {
   password_cmd = nil,
   api_key_cmd = nil,
 
+  -- Alternative to the four *_cmd hooks above: a single shell command
+  -- that prints one JSON object with any of "url"/"user"/"password"/
+  -- "api_key" keys, e.g. a password-manager CLI that's slow to start up
+  -- (bw, op, ...) queried once instead of once per field. Run at most
+  -- once per session, same as the other hooks. Only used to fill in a
+  -- field that has neither a literal value nor its own *_cmd.
+  credentials_cmd = nil,
+
   http_timeout = 15, -- seconds
   refresh_interval = 300, -- seconds; 0/nil disables the timer
   updated_indicator = "\u{1F514}", -- 🔔
@@ -113,6 +121,7 @@ local function from_env()
     user_cmd = vim.env.REDMINE_USER_CMD,
     password_cmd = vim.env.REDMINE_PASSWORD_CMD,
     api_key_cmd = vim.env.REDMINE_API_KEY_CMD,
+    credentials_cmd = vim.env.REDMINE_CREDENTIALS_CMD,
   }
 end
 
@@ -137,6 +146,33 @@ local function resolve_cmd(cmd)
   return cmd_cache[cmd]
 end
 
+--- Run `cmd` (via the resolve_cmd cache, so it only actually executes
+--- once no matter how many fields pull from it) and decode its output as
+--- a JSON object.
+local function resolve_credentials_json(cmd)
+  local raw = resolve_cmd(cmd)
+  local ok, decoded = pcall(vim.json.decode, raw)
+  if not ok or type(decoded) ~= "table" then
+    error("redmine: credentials_cmd did not print a JSON object: " .. cmd, 0)
+  end
+  return decoded
+end
+
+--- Resolve one field: literal value, else its own *_cmd, else the given
+--- key from credentials_cmd's JSON, else nil.
+local function resolve_field(merged, literal, cmd, json_key)
+  if literal then
+    return literal
+  end
+  if cmd then
+    return resolve_cmd(cmd)
+  end
+  if merged.credentials_cmd then
+    return resolve_credentials_json(merged.credentials_cmd)[json_key]
+  end
+  return nil
+end
+
 --- Merge user-supplied options over defaults and environment variables.
 --- Explicit setup() values win over environment variables. setup() is
 --- optional: env vars alone (REDMINE_URL/USER/PASSWORD/API_KEY, or their
@@ -155,27 +191,27 @@ function M.get()
   return vim.tbl_deep_extend("force", vim.deepcopy(defaults), from_env(), M.explicit)
 end
 
---- Resolve just the url (literal, or via url_cmd). Returns (url, nil) on
---- success (url may be nil if neither is set), or (nil, error_message) if
---- url_cmd failed. Kept separate from M.resolve() so actions that only
---- need the url (e.g. opening a browser) don't also have to run unrelated
---- credential hooks.
+--- Resolve just the url (literal, its own url_cmd, or the "url" key from
+--- credentials_cmd). Returns (url, nil) on success (url may be nil if
+--- none of those is set), or (nil, error_message) if a command failed.
+--- Kept separate from M.resolve() so actions that only need the url
+--- (e.g. opening a browser) don't also have to run unrelated credential
+--- hooks.
 function M.resolve_url()
   local merged = M.get()
-  if merged.url or not merged.url_cmd then
-    return merged.url, nil
-  end
-  local ok, result = pcall(resolve_cmd, merged.url_cmd)
+  local ok, result = pcall(resolve_field, merged, merged.url, merged.url_cmd, "url")
   if not ok then
     return nil, result
   end
   return result, nil
 end
 
---- Like M.get(), but also runs any *_cmd hooks needed to fill in
---- url/user/password/api_key. Returns (cfg, nil) on success, or (nil,
---- error_message) if one of the commands failed -- never raises, so
---- callers can hand the message straight to vim.notify.
+--- Like M.get(), but also runs any *_cmd / credentials_cmd hooks needed
+--- to fill in url/user/password/api_key. Returns (cfg, nil) on success,
+--- or (nil, error_message) if one of the commands failed -- never
+--- raises, so callers can hand the message straight to vim.notify. A
+--- single shared credentials_cmd only actually runs once (see
+--- resolve_cmd's cache) no matter how many fields pull from it.
 function M.resolve()
   local merged = M.get()
   local url, url_err = M.resolve_url()
@@ -185,9 +221,9 @@ function M.resolve()
   merged.url = url
 
   local ok, err = pcall(function()
-    merged.user = merged.user or (merged.user_cmd and resolve_cmd(merged.user_cmd))
-    merged.password = merged.password or (merged.password_cmd and resolve_cmd(merged.password_cmd))
-    merged.api_key = merged.api_key or (merged.api_key_cmd and resolve_cmd(merged.api_key_cmd))
+    merged.user = resolve_field(merged, merged.user, merged.user_cmd, "user")
+    merged.password = resolve_field(merged, merged.password, merged.password_cmd, "password")
+    merged.api_key = resolve_field(merged, merged.api_key, merged.api_key_cmd, "api_key")
   end)
   if not ok then
     return nil, err
@@ -195,17 +231,18 @@ function M.resolve()
   return merged, nil
 end
 
---- Whether enough is configured to attempt a connection: a literal value
---- or a *_cmd hook for each of url/user/password/api_key. Never runs a
---- *_cmd hook itself (that only happens in M.resolve()/M.resolve_url(),
---- when actually needed), so this is cheap and side-effect-free to call
---- anywhere.
+--- Whether enough is configured to attempt a connection: a literal value,
+--- a *_cmd hook, or credentials_cmd for each of url/user/password/
+--- api_key. Never runs a hook itself (that only happens in
+--- M.resolve()/M.resolve_url(), when actually needed), so this is cheap
+--- and side-effect-free to call anywhere.
 function M.is_configured()
   local o = M.get()
-  local has_url = o.url ~= nil or o.url_cmd ~= nil
-  local has_user = o.user ~= nil or o.user_cmd ~= nil
-  local has_password = o.password ~= nil or o.password_cmd ~= nil
-  local has_api_key = o.api_key ~= nil or o.api_key_cmd ~= nil
+  local has_shared = o.credentials_cmd ~= nil
+  local has_url = o.url ~= nil or o.url_cmd ~= nil or has_shared
+  local has_user = o.user ~= nil or o.user_cmd ~= nil or has_shared
+  local has_password = o.password ~= nil or o.password_cmd ~= nil or has_shared
+  local has_api_key = o.api_key ~= nil or o.api_key_cmd ~= nil or has_shared
   return has_url and has_user and has_password and has_api_key
 end
 
