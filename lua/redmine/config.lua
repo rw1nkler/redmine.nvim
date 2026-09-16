@@ -5,6 +5,16 @@ local defaults = {
   user = nil,
   password = nil,
   api_key = nil,
+
+  -- Safer alternative to the literal user/password/api_key above: a shell
+  -- command whose trimmed stdout is used as the credential (e.g. a
+  -- password-manager CLI: "pass show redmine/password"). Runs at most once
+  -- per session (cached in memory) and is never logged. Ignored for a
+  -- given credential if the literal value is also set.
+  user_cmd = nil,
+  password_cmd = nil,
+  api_key_cmd = nil,
+
   http_timeout = 15, -- seconds
   refresh_interval = 300, -- seconds; 0/nil disables the timer
   updated_indicator = "\u{1F514}", -- 🔔
@@ -98,25 +108,78 @@ local function from_env()
     user = vim.env.REDMINE_USER,
     password = vim.env.REDMINE_PASSWORD,
     api_key = vim.env.REDMINE_API_KEY,
+    user_cmd = vim.env.REDMINE_USER_CMD,
+    password_cmd = vim.env.REDMINE_PASSWORD_CMD,
+    api_key_cmd = vim.env.REDMINE_API_KEY_CMD,
   }
+end
+
+-- Resolved command output, keyed by the command string itself, so a given
+-- *_cmd only ever runs once per session no matter how often M.get() is
+-- called. Never populated from, or written to, disk.
+local cmd_cache = {}
+
+--- Run `cmd` through the shell and return its trimmed stdout. Cached by
+--- the exact command string. Raises a plain (no file:line prefix, so
+--- callers can show it to the user as-is) error on a non-zero exit, so a
+--- broken credential command doesn't silently look like a missing
+--- credential.
+local function resolve_cmd(cmd)
+  if cmd_cache[cmd] == nil then
+    local output = vim.fn.system(cmd)
+    if vim.v.shell_error ~= 0 then
+      error("redmine: credential command failed (exit " .. vim.v.shell_error .. "): " .. cmd, 0)
+    end
+    cmd_cache[cmd] = (output:gsub("%s+$", ""))
+  end
+  return cmd_cache[cmd]
 end
 
 --- Merge user-supplied options over defaults and environment variables.
 --- Explicit setup() values win over environment variables. setup() is
---- optional: env vars alone (REDMINE_URL/USER/PASSWORD/API_KEY) are enough.
+--- optional: env vars alone (REDMINE_URL/USER/PASSWORD/API_KEY, or their
+--- *_CMD equivalents) are enough.
 function M.setup(opts)
   M.explicit = vim.tbl_deep_extend("force", M.explicit, opts or {})
 end
 
 --- Return the current effective config: defaults, overridden by env vars
---- (re-read each time), overridden by any explicit setup() options.
+--- (re-read each time), overridden by any explicit setup() options. Does
+--- NOT run any *_cmd credential hooks -- user/password/api_key are only
+--- populated here if a literal value was given. Safe to call as often as
+--- needed for any non-credential setting. Use M.resolve() to get
+--- credentials with *_cmd hooks executed.
 function M.get()
   return vim.tbl_deep_extend("force", vim.deepcopy(defaults), from_env(), M.explicit)
 end
 
+--- Like M.get(), but also runs any *_cmd credential hooks needed to fill
+--- in user/password/api_key. Returns (cfg, nil) on success, or (nil,
+--- error_message) if a credential command failed -- never raises, so
+--- callers can hand the message straight to vim.notify.
+function M.resolve()
+  local merged = M.get()
+  local ok, err = pcall(function()
+    merged.user = merged.user or (merged.user_cmd and resolve_cmd(merged.user_cmd))
+    merged.password = merged.password or (merged.password_cmd and resolve_cmd(merged.password_cmd))
+    merged.api_key = merged.api_key or (merged.api_key_cmd and resolve_cmd(merged.api_key_cmd))
+  end)
+  if not ok then
+    return nil, err
+  end
+  return merged, nil
+end
+
+--- Whether enough is configured to attempt a connection: a literal value
+--- or a *_cmd hook for each credential. Never runs a *_cmd hook itself
+--- (that only happens in M.resolve(), when a client is actually built),
+--- so this is cheap and side-effect-free to call anywhere.
 function M.is_configured()
   local o = M.get()
-  return o.url ~= nil and o.user ~= nil and o.password ~= nil and o.api_key ~= nil
+  local has_user = o.user ~= nil or o.user_cmd ~= nil
+  local has_password = o.password ~= nil or o.password_cmd ~= nil
+  local has_api_key = o.api_key ~= nil or o.api_key_cmd ~= nil
+  return o.url ~= nil and has_user and has_password and has_api_key
 end
 
 function M.state_dir()

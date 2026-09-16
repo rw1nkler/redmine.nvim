@@ -26,7 +26,8 @@ function M.setup(opts)
 end
 
 --- Returns a shared API client, or nil + an error message if the plugin is
---- not configured yet (missing env vars / setup() call).
+--- not configured yet (missing env vars / setup() call), or if a
+--- credential *_cmd hook failed to run.
 function M.get_client()
   if client then
     return client
@@ -34,9 +35,14 @@ function M.get_client()
   if not config.is_configured() then
     return nil,
       "redmine.nvim is not configured. Set REDMINE_URL, REDMINE_USER, "
-        .. "REDMINE_PASSWORD, REDMINE_API_KEY, or call require('redmine').setup{}."
+        .. "REDMINE_PASSWORD, REDMINE_API_KEY (or their _CMD equivalents), "
+        .. "or call require('redmine').setup{}."
   end
-  client = Client.new(config.get())
+  local cfg, err = config.resolve()
+  if not cfg then
+    return nil, err
+  end
+  client = Client.new(cfg)
   return client
 end
 
