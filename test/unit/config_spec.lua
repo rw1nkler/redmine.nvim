@@ -5,6 +5,7 @@ local ENV_KEYS = {
   "REDMINE_USER",
   "REDMINE_PASSWORD",
   "REDMINE_API_KEY",
+  "REDMINE_URL_CMD",
   "REDMINE_USER_CMD",
   "REDMINE_PASSWORD_CMD",
   "REDMINE_API_KEY_CMD",
@@ -41,6 +42,33 @@ describe("redmine.config", function()
       assert.has_no.errors(function()
         config.get()
       end)
+    end)
+  end)
+
+  describe("resolve_url()", function()
+    it("resolves url_cmd by running it and trimming trailing whitespace", function()
+      config.setup({
+        url_cmd = "printf 'http://internal.example.com\\n'",
+        user = "dev",
+        password = "pw",
+        api_key = "key",
+      })
+      assert.equals("http://internal.example.com", (config.resolve_url()))
+    end)
+
+    it("prefers a literal url over url_cmd", function()
+      config.setup({ url = "http://literal", url_cmd = "printf 'http://from-cmd'" })
+      assert.equals("http://literal", (config.resolve_url()))
+    end)
+
+    it("returns nil + a plain error message when url_cmd fails, without raising", function()
+      config.setup({ url_cmd = "exit 1" })
+      local url, err
+      assert.has_no.errors(function()
+        url, err = config.resolve_url()
+      end)
+      assert.is_nil(url)
+      assert.truthy(err:match("^redmine: credential command failed"))
     end)
   end)
 
@@ -83,12 +111,19 @@ describe("redmine.config", function()
       assert.is_nil(cfg)
       assert.truthy(err:match("^redmine: credential command failed"))
     end)
+
+    it("also resolves url_cmd, and surfaces its failure the same way", function()
+      config.setup({ url_cmd = "exit 1", user = "dev", password = "pw", api_key = "key" })
+      local cfg, err = config.resolve()
+      assert.is_nil(cfg)
+      assert.truthy(err:match("^redmine: credential command failed"))
+    end)
   end)
 
   describe("is_configured()", function()
-    it("is true when credentials come from commands, without running them", function()
+    it("is true when url and credentials all come from commands, without running them", function()
       config.setup({
-        url = "http://x",
+        url_cmd = "exit 1", -- would fail if run; is_configured() must not run it
         user_cmd = "printf 'dev'",
         password_cmd = "exit 1", -- would fail if run; is_configured() must not run it
         api_key_cmd = "printf 'key'",
@@ -98,6 +133,11 @@ describe("redmine.config", function()
 
     it("is false when a credential has neither a literal value nor a _cmd", function()
       config.setup({ url = "http://x", user = "dev", api_key = "key" })
+      assert.is_false(config.is_configured())
+    end)
+
+    it("is false when url has neither a literal value nor url_cmd", function()
+      config.setup({ user = "dev", password = "pw", api_key = "key" })
       assert.is_false(config.is_configured())
     end)
   end)

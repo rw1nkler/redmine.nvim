@@ -5,7 +5,11 @@ local config = require("redmine.config")
 local M = {}
 
 function M.open_issue(issue_id)
-  local url = config.get().url
+  local url, err = config.resolve_url()
+  if err then
+    vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
+    return
+  end
   if not url then
     vim.notify("Redmine: not configured (missing REDMINE_URL)", vim.log.levels.ERROR)
     return

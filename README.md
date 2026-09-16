@@ -26,23 +26,25 @@ REDMINE_PASSWORD=yourpassword
 REDMINE_API_KEY=your-api-key
 ```
 
-Putting the literal password/API key in an env var or in your Neovim
-config means the secret sits in plaintext in your shell rc or dotfiles.
-For a safer option, point the plugin at a command that prints the
-credential instead -- it's run once per session (cached in memory) and
-its output is never logged or written to disk. Use whatever secret store
-you already have: a password manager CLI, the OS keychain, a GPG-encrypted
+Putting the literal password/API key (or even the url, if it's an internal
+hostname you'd rather not have sitting in plaintext) in an env var or in
+your Neovim config means the secret sits in plaintext in your shell rc or
+dotfiles. For a safer option, point the plugin at a command that prints
+the value instead -- it's run once per session (cached in memory) and its
+output is never logged or written to disk. Use whatever secret store you
+already have: a password manager CLI, the OS keychain, a GPG-encrypted
 file, etc.
 
 ```
-REDMINE_URL=https://redmine.example.com
+REDMINE_URL_CMD=pass show redmine/url
 REDMINE_USER=yourname
 REDMINE_PASSWORD_CMD=pass show redmine/password
 REDMINE_API_KEY_CMD=security find-generic-password -s redmine -w
 ```
 
-`REDMINE_USER_CMD` works the same way. A literal `REDMINE_PASSWORD` /
-`REDMINE_API_KEY` always wins over its `_CMD` counterpart if both are set.
+`REDMINE_USER_CMD` works the same way. A literal `REDMINE_URL` /
+`REDMINE_PASSWORD` / `REDMINE_API_KEY` always wins over its `_CMD`
+counterpart if both are set.
 
 Or call `setup()` explicitly (e.g. from your Neovim config), which takes
 precedence over env vars:
@@ -54,7 +56,8 @@ require("redmine").setup({
   password = "yourpassword",
   api_key = "your-api-key",
   -- Or, instead of the literals above, a command whose trimmed stdout
-  -- is used as the credential (see the _CMD env vars above):
+  -- is used as the value (see the _CMD env vars above):
+  -- url_cmd = "pass show redmine/url",
   -- user_cmd = "pass show redmine/user",
   -- password_cmd = "pass show redmine/password",
   -- api_key_cmd = "pass show redmine/api_key",

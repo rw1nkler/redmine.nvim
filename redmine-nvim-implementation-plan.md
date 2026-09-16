@@ -81,7 +81,7 @@ Prefer environment variables initially:
 
 The authentication implementation should be isolated behind an API client interface so another authentication mechanism can be added later without changing the UI.
 
-In addition to literal env vars, each credential (REDMINE_USER, REDMINE_PASSWORD, REDMINE_API_KEY) can instead be supplied via a `*_CMD` counterpart (REDMINE_USER_CMD, REDMINE_PASSWORD_CMD, REDMINE_API_KEY_CMD) or the matching `setup()` option (`user_cmd`, `password_cmd`, `api_key_cmd`): a shell command whose trimmed stdout is used as the credential, so the secret itself never has to sit in a dotfile. Resolved once per session and cached in memory; never logged or written to disk. A literal value always wins over its `_cmd` counterpart if both are set.
+In addition to literal env vars, each of REDMINE_URL, REDMINE_USER, REDMINE_PASSWORD, REDMINE_API_KEY can instead be supplied via a `*_CMD` counterpart (REDMINE_URL_CMD, REDMINE_USER_CMD, REDMINE_PASSWORD_CMD, REDMINE_API_KEY_CMD) or the matching `setup()` option (`url_cmd`, `user_cmd`, `password_cmd`, `api_key_cmd`): a shell command whose trimmed stdout is used as the value, so the secret (or an internal hostname) itself never has to sit in a dotfile. Resolved once per session and cached in memory; never logged or written to disk. A literal value always wins over its `_cmd` counterpart if both are set.
 
 The implementation must never log:
 
