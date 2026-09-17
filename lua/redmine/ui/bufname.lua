@@ -23,4 +23,24 @@ function M.issue_title(issue_id, subject)
   return title
 end
 
+--- Find an already-open buffer tagged vim.b[buf].redmine_kind == kind and
+--- vim.b[buf].redmine_issue_id == issue_id (compared as strings, since
+--- buffer-local vars round-trip through Vimscript). Buffers are looked up
+--- this way rather than by name because the name includes the subject,
+--- which can go stale (e.g. edited elsewhere), so it can't be a stable
+--- key. extra_key/extra_value, if given, require one more such match
+--- (journal buffers are also keyed by journal id).
+function M.find_existing(kind, issue_id, extra_key, extra_value)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if
+      vim.b[buf].redmine_kind == kind
+      and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id)
+      and (extra_key == nil or tostring(vim.b[buf][extra_key]) == tostring(extra_value))
+    then
+      return buf
+    end
+  end
+  return nil
+end
+
 return M

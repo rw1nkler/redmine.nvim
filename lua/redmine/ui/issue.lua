@@ -22,27 +22,6 @@ local function buf_name(issue_id, subject)
   return "redmine://issue/" .. bufname.issue_title(issue_id, subject)
 end
 
--- Buffers are found by buffer-local id, not by name: the name includes the
--- subject so it stays readable in :ls / the tabline, but that means it can
--- change (e.g. if the subject was edited elsewhere), so it can't be used
--- as a stable lookup key.
-local function find_existing_buf(issue_id)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.b[buf].redmine_kind == "issue" and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id) then
-      return buf
-    end
-  end
-  return nil
-end
-
-local function pending_count(pending)
-  local n = 0
-  for _ in pairs(pending) do
-    n = n + 1
-  end
-  return n
-end
-
 local FIELD_LABEL_WIDTH = 11 -- e.g. "Assignee:" padded, so values line up
 
 --- Builds the issue buffer's lines plus a list of highlight instructions
@@ -85,7 +64,7 @@ local function render(issue, pending)
   hl(add(RULE), 0, #RULE, "RedmineRule")
   add("")
 
-  local n_pending = pending_count(pending)
+  local n_pending = vim.tbl_count(pending)
   if n_pending > 0 then
     local summary =
       string.format("%d pending change%s -- W to send, U to discard", n_pending, n_pending == 1 and "" or "s")
@@ -363,9 +342,9 @@ local function set_keymaps(buf, issue_id)
 
   map("r", function()
     local pending = vim.b[buf].redmine_pending or {}
-    if pending_count(pending) > 0 then
+    if vim.tbl_count(pending) > 0 then
       local choice =
-        vim.fn.confirm(string.format("Discard %d unsent change(s) and refresh from Redmine?", pending_count(pending)), "&Discard && Refresh\n&Cancel", 2)
+        vim.fn.confirm(string.format("Discard %d unsent change(s) and refresh from Redmine?", vim.tbl_count(pending)), "&Discard && Refresh\n&Cancel", 2)
       if choice ~= 1 then
         return
       end
@@ -413,7 +392,7 @@ local function set_keymaps(buf, issue_id)
 
   map("U", function()
     local pending = vim.b[buf].redmine_pending or {}
-    local n = pending_count(pending)
+    local n = vim.tbl_count(pending)
     if n == 0 then
       vim.notify("Redmine: no pending changes", vim.log.levels.INFO)
       return
@@ -428,8 +407,8 @@ local function set_keymaps(buf, issue_id)
 
   map("q", function()
     local pending = vim.b[buf].redmine_pending or {}
-    if pending_count(pending) > 0 then
-      local choice = vim.fn.confirm(string.format("Discard %d unsent change(s) and close?", pending_count(pending)), "&Discard && Close\n&Cancel", 2)
+    if vim.tbl_count(pending) > 0 then
+      local choice = vim.fn.confirm(string.format("Discard %d unsent change(s) and close?", vim.tbl_count(pending)), "&Discard && Close\n&Cancel", 2)
       if choice ~= 1 then
         return
       end
@@ -457,7 +436,7 @@ function M.open(issue_id)
     end
 
     local issue = result.issue
-    local buf = find_existing_buf(issue_id)
+    local buf = bufname.find_existing("issue", issue_id)
     if not buf then
       -- listed=true so tabline plugins (barbar, etc.) show it as a tab,
       -- like the note/journal/description buffers already do.

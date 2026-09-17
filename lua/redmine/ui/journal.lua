@@ -9,24 +9,12 @@ local journals_api = require("redmine.api.journals")
 local capabilities = require("redmine.api.capabilities")
 local bufname = require("redmine.ui.bufname")
 local format = require("redmine.ui.format")
+local compose = require("redmine.ui.compose")
 
 local M = {}
 
 local function buf_name(issue_id, journal_id, subject)
   return "redmine://journal/" .. bufname.issue_title(issue_id, subject) .. " (note " .. journal_id .. ")"
-end
-
-local function find_existing_buf(issue_id, journal_id)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if
-      vim.b[buf].redmine_kind == "journal"
-      and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id)
-      and tostring(vim.b[buf].redmine_journal_id) == tostring(journal_id)
-    then
-      return buf
-    end
-  end
-  return nil
 end
 
 local function send_edit(buf, issue_id, journal_id)
@@ -95,7 +83,7 @@ function M.open_edit(issue_id, journal_id)
       return
     end
 
-    local buf = find_existing_buf(issue_id, journal_id)
+    local buf = bufname.find_existing("journal", issue_id, "redmine_journal_id", journal_id)
     if not buf then
       buf = vim.api.nvim_create_buf(true, false)
       vim.api.nvim_buf_set_name(buf, buf_name(issue_id, journal_id, result.issue.subject))
@@ -113,15 +101,7 @@ function M.open_edit(issue_id, journal_id)
         end,
       })
 
-      vim.keymap.set("n", "<C-s>", function()
-        vim.cmd.write()
-      end, { buffer = buf, silent = true, desc = "Redmine: save journal edit" })
-
-      vim.keymap.set("n", "q", function()
-        vim.api.nvim_buf_delete(buf, { force = true })
-      end, { buffer = buf, silent = true, desc = "Redmine: close" })
-
-      require("redmine.ui.hints").map_show(buf)
+      compose.map_standard_keys(buf, "Redmine: save journal edit")
     end
 
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(format.normalize_newlines(journal.notes or ""), "\n"))

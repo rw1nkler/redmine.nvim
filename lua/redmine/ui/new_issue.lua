@@ -19,24 +19,9 @@ local projects_api = require("redmine.api.projects")
 local project_ui = require("redmine.ui.project")
 local picker = require("redmine.ui.picker")
 local bufname = require("redmine.ui.bufname")
+local compose = require("redmine.ui.compose")
 
 local M = {}
-
-local function strip_comments(lines)
-  local body = {}
-  for _, l in ipairs(lines) do
-    if not l:match("^#") then
-      table.insert(body, l)
-    end
-  end
-  while body[1] == "" do
-    table.remove(body, 1)
-  end
-  while body[#body] == "" do
-    table.remove(body)
-  end
-  return table.concat(body, "\n")
-end
 
 local function open_compose(project, tracker, subject, priority, assignee)
   local buf = vim.api.nvim_create_buf(true, false)
@@ -61,7 +46,7 @@ local function open_compose(project, tracker, subject, priority, assignee)
 
   local function send()
     local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-    local description = strip_comments(lines)
+    local description = compose.strip_comments(lines)
 
     local choice = vim.fn.confirm('Create "' .. subject .. '" in ' .. project.name .. "?", "&Create\n&Cancel", 2)
     if choice ~= 1 then
@@ -101,15 +86,7 @@ local function open_compose(project, tracker, subject, priority, assignee)
 
   vim.api.nvim_create_autocmd("BufWriteCmd", { buffer = buf, callback = send })
 
-  vim.keymap.set("n", "<C-s>", function()
-    vim.cmd.write()
-  end, { buffer = buf, silent = true, desc = "Redmine: create issue" })
-
-  vim.keymap.set("n", "q", function()
-    vim.api.nvim_buf_delete(buf, { force = true })
-  end, { buffer = buf, silent = true, desc = "Redmine: close" })
-
-  require("redmine.ui.hints").map_show(buf)
+  compose.map_standard_keys(buf, "Redmine: create issue")
 
   vim.api.nvim_set_current_buf(buf)
 end

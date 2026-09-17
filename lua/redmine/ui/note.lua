@@ -8,6 +8,7 @@ local issues_api = require("redmine.api.issues")
 local drafts = require("redmine.storage.drafts")
 local capabilities = require("redmine.api.capabilities")
 local bufname = require("redmine.ui.bufname")
+local compose = require("redmine.ui.compose")
 
 local M = {}
 
@@ -26,42 +27,16 @@ local function template(issue_id)
   }
 end
 
-local function strip_comments(lines)
-  local body = {}
-  for _, l in ipairs(lines) do
-    if not l:match("^#") then
-      table.insert(body, l)
-    end
-  end
-  -- trim leading/trailing blank lines
-  while body[1] == "" do
-    table.remove(body, 1)
-  end
-  while body[#body] == "" do
-    table.remove(body)
-  end
-  return table.concat(body, "\n")
-end
-
 local function save_draft_from_buf(buf, issue_id)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  local content = strip_comments(lines)
+  local content = compose.strip_comments(lines)
   drafts.save(issue_id, content)
   vim.bo[buf].modified = false
   vim.notify("Redmine: draft saved locally for #" .. issue_id, vim.log.levels.INFO)
 end
 
-local function find_existing_buf(issue_id)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.b[buf].redmine_kind == "note" and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id) then
-      return buf
-    end
-  end
-  return nil
-end
-
 local function open_buffer(issue_id)
-  local buf = find_existing_buf(issue_id)
+  local buf = bufname.find_existing("note", issue_id)
   if buf then
     vim.api.nvim_set_current_buf(buf)
     return buf
@@ -101,15 +76,7 @@ local function open_buffer(issue_id)
     M.send(issue_id)
   end, { buffer = buf, silent = true, desc = "Redmine: send draft" })
 
-  vim.keymap.set("n", "<C-s>", function()
-    vim.cmd.write()
-  end, { buffer = buf, silent = true, desc = "Redmine: save draft" })
-
-  vim.keymap.set("n", "q", function()
-    vim.api.nvim_buf_delete(buf, { force = true })
-  end, { buffer = buf, silent = true, desc = "Redmine: close" })
-
-  require("redmine.ui.hints").map_show(buf)
+  compose.map_standard_keys(buf, "Redmine: save draft")
 
   vim.api.nvim_set_current_buf(buf)
   return buf
@@ -130,7 +97,7 @@ end
 --- Explicitly send the local draft for `issue_id` to Redmine, after
 --- confirmation. Never called implicitly by :w.
 function M.send(issue_id)
-  local buf = find_existing_buf(issue_id)
+  local buf = bufname.find_existing("note", issue_id)
   if buf and vim.bo[buf].modified then
     save_draft_from_buf(buf, issue_id)
   end

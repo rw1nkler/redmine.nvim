@@ -13,20 +13,12 @@ local issues_api = require("redmine.api.issues")
 local capabilities = require("redmine.api.capabilities")
 local bufname = require("redmine.ui.bufname")
 local format = require("redmine.ui.format")
+local compose = require("redmine.ui.compose")
 
 local M = {}
 
 local function buf_name(issue_id, subject)
   return "redmine://description/" .. bufname.issue_title(issue_id, subject)
-end
-
-local function find_existing_buf(issue_id)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.b[buf].redmine_kind == "description" and tostring(vim.b[buf].redmine_issue_id) == tostring(issue_id) then
-      return buf
-    end
-  end
-  return nil
 end
 
 local function send_immediately(buf, issue_id, description)
@@ -84,7 +76,7 @@ function M.open_edit(issue_id, on_save, initial_text)
       return
     end
 
-    local buf = find_existing_buf(issue_id)
+    local buf = bufname.find_existing("description", issue_id)
     if not buf then
       buf = vim.api.nvim_create_buf(true, false)
       vim.api.nvim_buf_set_name(buf, buf_name(issue_id, result.issue.subject))
@@ -111,15 +103,7 @@ function M.open_edit(issue_id, on_save, initial_text)
         end,
       })
 
-      vim.keymap.set("n", "<C-s>", function()
-        vim.cmd.write()
-      end, { buffer = buf, silent = true, desc = "Redmine: save description edit" })
-
-      vim.keymap.set("n", "q", function()
-        vim.api.nvim_buf_delete(buf, { force = true })
-      end, { buffer = buf, silent = true, desc = "Redmine: close" })
-
-      require("redmine.ui.hints").map_show(buf)
+      compose.map_standard_keys(buf, "Redmine: save description edit")
     end
 
     local text = initial_text or result.issue.description or ""
