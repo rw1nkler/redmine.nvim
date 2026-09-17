@@ -8,12 +8,21 @@ local config = require("redmine.config")
 
 local M = {}
 
+--- Quote `s` as an AppleScript string literal. AppleScript uses "..."
+--- (not shell quoting -- vim.fn.shellescape() produces '...', which is
+--- not valid AppleScript syntax and, worse, leaves an unescaped `"` in
+--- the title/body free to close our string early and inject arbitrary
+--- AppleScript into the -e argument).
+local function applescript_string(s)
+  return '"' .. s:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+end
+
 local function notifier_cmd(title, body)
   if vim.fn.has("mac") == 1 and vim.fn.executable("osascript") == 1 then
     return {
       "osascript",
       "-e",
-      string.format("display notification %s with title %s", vim.fn.shellescape(body), vim.fn.shellescape(title)),
+      string.format("display notification %s with title %s", applescript_string(body), applescript_string(title)),
     }
   elseif vim.fn.executable("notify-send") == 1 then
     return { "notify-send", title, body }
@@ -38,5 +47,9 @@ function M.desktop(title, body)
   end
   vim.system(cmd, { detach = true })
 end
+
+-- Exposed as M._applescript_string purely so unit tests can exercise the
+-- escaping without a macOS/osascript environment.
+M._applescript_string = applescript_string
 
 return M

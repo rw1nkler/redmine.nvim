@@ -60,10 +60,14 @@ function Client:request(opts, callback)
   -- and the response body -- the same things request() already returns
   -- to its own caller. See redmine.debug for what's captured/redacted.
   local function finish(result)
+    -- get_all() mutates and reuses the same query table across pages, so
+    -- a shared reference would make every earlier page's logged query
+    -- retroactively show the final page's offset. Snapshot it instead.
+    local query_snapshot = opts.query and vim.deepcopy(opts.query) or nil
     debug_log.log({
       method = method,
       path = opts.path,
-      query = opts.query,
+      query = query_snapshot,
       ok = result.ok,
       status = result.status,
       error = result.error,
@@ -113,7 +117,7 @@ function Client:request(opts, callback)
       local raw = obj.stdout or ""
       local body, status_str = raw:match("^(.*)\n(%d%d%d)%s*$")
       if not status_str then
-        finish({ ok = false, error = "malformed_response", detail = raw })
+        finish({ ok = false, error = "malformed_response", detail = raw, raw = raw })
         return
       end
 
