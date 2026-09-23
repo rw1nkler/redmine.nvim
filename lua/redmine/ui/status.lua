@@ -113,12 +113,12 @@ function M.pick_progress(issue_id, on_select)
     if not input then
       return
     end
-    local value = tonumber(input)
-    if not value or value < 0 or value > 100 then
-      vim.notify("Redmine: progress must be a number between 0 and 100", vim.log.levels.ERROR)
+    local value = tonumber(vim.trim(input):match("^%d+$"))
+    if not value or value > 100 then
+      vim.notify("Redmine: progress must be a whole number between 0 and 100", vim.log.levels.ERROR)
       return
     end
-    on_select(math.floor(value))
+    on_select(value)
   end)
 end
 

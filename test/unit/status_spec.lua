@@ -83,3 +83,107 @@ describe("redmine.ui.status.pick_priority", function()
     assert.same({ "Low", "Urgent" }, offered)
   end)
 end)
+
+describe("redmine.ui.status.pick_progress", function()
+  local orig
+
+  before_each(function()
+    orig = { input = vim.ui.input, notify = vim.notify }
+    vim.notify = function() end
+  end)
+
+  after_each(function()
+    vim.ui.input, vim.notify = orig.input, orig.notify
+  end)
+
+  local function pick(input)
+    vim.ui.input = function(_, cb)
+      cb(input)
+    end
+    local picked
+    status.pick_progress(1, function(v)
+      picked = v
+    end)
+    return picked
+  end
+
+  it("accepts whole numbers from 0 to 100", function()
+    assert.equals(0, pick("0"))
+    assert.equals(55, pick(" 55 "))
+    assert.equals(100, pick("100"))
+  end)
+
+  it("rejects anything else rather than staging a surprise value", function()
+    for _, input in ipairs({ "101", "-1", "55.9", "0x32", "5e1", "nan", "abc", "" }) do
+      assert.is_nil(pick(input), input)
+    end
+  end)
+end)
+
+-- The tracker/category/assignee pickers first look up the issue's project.
+describe("redmine.ui.status project-scoped pickers", function()
+  local orig, offered, notified, served
+
+  before_each(function()
+    offered, notified = nil, {}
+    served = {
+      ["/issues/5.json"] = { ok = true, status = 200, body = { issue = { id = 5, project = { id = 7 } } } },
+      ["/projects/7.json"] = { ok = true, status = 200, body = { project = { trackers = { { id = 1, name = "Bug" } } } } },
+      ["/projects/7/issue_categories.json"] = { ok = true, items = { { id = 3, name = "UI" } } },
+      ["/projects/7/memberships.json"] = { ok = true, items = { { user = { id = 9, name = "Alice" }, roles = { { id = 4 } } } } },
+      ["/roles/4.json"] = { ok = true, status = 200, body = { role = { id = 4, assignable = true } } },
+    }
+    orig = { get_client = redmine.get_client, pick = picker.pick, notify = vim.notify }
+    redmine.get_client = function()
+      return {
+        request = function(_, opts, cb)
+          cb(served[opts.path])
+        end,
+        get_all = function(_, path, _, _, cb)
+          cb(served[path])
+        end,
+      }
+    end
+    picker.pick = function(items)
+      offered = vim.tbl_map(function(i)
+        return i.name
+      end, items)
+    end
+    vim.notify = function(msg)
+      table.insert(notified, msg)
+    end
+  end)
+
+  after_each(function()
+    redmine.get_client, picker.pick, vim.notify = orig.get_client, orig.pick, orig.notify
+  end)
+
+  it("offers the project's trackers", function()
+    status.pick_tracker(5, function() end)
+    assert.same({ "Bug" }, offered)
+  end)
+
+  it("offers (none) first so a category can be cleared", function()
+    status.pick_category(5, function() end)
+    assert.same({ "(none)", "UI" }, offered)
+  end)
+
+  it("offers (unassigned) first so an assignee can be cleared", function()
+    status.pick_assignee(5, function() end)
+    assert.same({ "(unassigned)", "Alice" }, offered)
+  end)
+
+  it("says so instead of offering only (none) when the project has no categories", function()
+    served["/projects/7/issue_categories.json"] = { ok = true, items = {} }
+    status.pick_category(5, function() end)
+    assert.is_nil(offered)
+    assert.truthy(notified[1]:match("no categories"))
+  end)
+
+  it("reports a failed issue lookup instead of opening a picker", function()
+    served["/issues/5.json"] = { ok = false, status = 404, error = "not found" }
+    status.pick_assignee(5, function() end)
+    assert.is_nil(offered)
+    assert.truthy(notified[1]:match("failed to fetch #5"))
+  end)
+end)
