@@ -6,7 +6,8 @@
 --
 -- Never logs credentials, API keys, or Authorization headers, and never
 -- passes them as command-line arguments (readable by any local user via
--- `ps`): they go to curl on stdin as a config file (`-K -`).
+-- `ps`): they go to curl on stdin as a config file (`-K -`), as does the
+-- request body (which can also exceed the OS limit on argument length).
 
 local debug_log = require("redmine.debug")
 
@@ -16,7 +17,7 @@ Client.__index = Client
 local DEFAULT_PAGE_SIZE = 100
 
 -- Quotes `s` as a curl config-file value (see -K in curl(1)), so a quote,
--- backslash or newline in a credential can't break out of it.
+-- backslash or newline in it can't break out of it.
 local function curl_config_value(s)
   return '"' .. (s:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n"):gsub("\r", "\\r")) .. '"'
 end
@@ -102,17 +103,15 @@ function Client:request(opts, callback)
     "\n%{http_code}",
   }
 
-  if opts.body ~= nil then
-    table.insert(args, "-d")
-    table.insert(args, vim.json.encode(opts.body))
-  end
-
   table.insert(args, url)
 
-  local credentials = "user = " .. curl_config_value(self.user .. ":" .. self.password) .. "\n"
+  local config = "user = " .. curl_config_value(self.user .. ":" .. self.password) .. "\n"
     .. "header = " .. curl_config_value("X-Redmine-API-Key: " .. self.api_key) .. "\n"
+  if opts.body ~= nil then
+    config = config .. "data-binary = " .. curl_config_value(vim.json.encode(opts.body)) .. "\n"
+  end
 
-  vim.system(args, { text = true, stdin = credentials }, function(obj)
+  vim.system(args, { text = true, stdin = config }, function(obj)
     vim.schedule(function()
       if obj.code ~= 0 then
         finish({
@@ -139,7 +138,7 @@ function Client:request(opts, callback)
         local success, result = pcall(vim.json.decode, body, { luanil = { object = true } })
         if success then
           decoded = result
-        else
+        elseif status >= 200 and status < 300 then
           finish({ ok = false, status = status, error = "malformed_json", raw = body })
           return
         end

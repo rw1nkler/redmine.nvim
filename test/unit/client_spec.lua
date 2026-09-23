@@ -90,6 +90,12 @@ describe("redmine.api.client", function()
       end
     end)
 
+    it("names the error by status when the body isn't JSON (e.g. a proxy's HTML page)", function()
+      local r = request({ path = "/x" }, curl_ok("<html>401 Authorization Required</html>", 401))
+      assert.equals("unauthorized", r.error)
+      assert.equals(401, r.status)
+    end)
+
     it("exposes Redmine's validation errors on 422", function()
       local r = request({ method = "POST", path = "/issues.json" }, curl_ok('{"errors":["Subject cannot be blank"]}', 422))
       assert.same({ "Subject cannot be blank" }, r.errors)
@@ -119,10 +125,17 @@ describe("redmine.api.client", function()
       assert.equals("http://localhost:3000/issues.json?status_id=%2A&subject=~foo%20bar", args[#args])
     end)
 
-    it("sends the method and a JSON-encoded body", function()
-      local _, args = request({ method = "PUT", path = "/issues/1.json", body = { issue = { notes = "hi" } } }, curl_ok("", 204))
+    it("sends the method, and a JSON body curl reads byte for byte from stdin", function()
+      local notes = 'quote " backslash \\ newline \n tab \t żółw ' .. string.rep("x", 200 * 1024)
+      local _, args, sys_opts = request({ method = "PUT", path = "/issues/1.json", body = { issue = { notes = notes } } }, curl_ok("", 204))
       assert.equals("PUT", arg_after(args, "-X"))
-      assert.same({ issue = { notes = "hi" } }, vim.json.decode(arg_after(args, "-d")))
+      -- Past the OS limit on one argument, so it can't be on the command line.
+      assert.is_true(#table.concat(args, " ") < 1000)
+
+      local out = vim.system({ "curl", "-s", "-K", "-", "--libcurl", "-", "--max-time", "2", "http://127.0.0.1:9/" },
+        { stdin = sys_opts.stdin, text = true }):wait().stdout
+      local json = vim.json.encode({ issue = { notes = notes } })
+      assert.truthy(out:find("CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)" .. #json, 1, true), out:sub(1, 2000))
     end)
 
     it("keeps credentials out of curl's command line", function()

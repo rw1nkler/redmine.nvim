@@ -106,5 +106,17 @@ if created.ok then
   end
 end
 
+-- A note bigger than the OS allows in one command-line argument, with
+-- characters that need escaping on the way to curl.
+if created.ok then
+  local notes = 'quote " backslash \\ tab \t żółw\nsecond line ' .. string.rep("x", 200 * 1024)
+  local sent = await(issues_api.update, client, created.issue.id, { notes = notes })
+  check("send a 200 KB note", sent.ok, sent.error)
+  local back = await(issues_api.get, client, created.issue.id, { include_journals = true })
+  local journals = back.ok and back.issue.journals or {}
+  local last = journals[#journals]
+  check("it arrives byte for byte", last and last.notes == notes, last and #last.notes)
+end
+
 print(failures == 0 and "All plugin smoke checks passed." or (failures .. " plugin smoke check(s) failed."))
 os.exit(failures == 0 and 0 or 1)
