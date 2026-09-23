@@ -130,7 +130,8 @@ REDMINE_CREDENTIALS_CMD=bw get item Redmine | jq -c '{url: (.fields[]|select(.na
 
 It only fills in a field with no literal value and no field-specific `_cmd`.
 
-Credentials are never written to disk or logged. Local state is limited to
+Credentials are never written to disk, logged, or passed on the
+command line. Local state is limited to
 drafts and minimal watch metadata.
 
 ## Commands

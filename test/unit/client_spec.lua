@@ -9,18 +9,19 @@ local CFG = {
 }
 
 -- Runs client:request() against a stubbed vim.system that returns `obj`
--- as curl's result. Returns the request's result and the curl argv.
-local function request(opts, obj)
-  local args
+-- as curl's result. Returns the request's result, the curl argv, and the
+-- vim.system options (including stdin).
+local function request(opts, obj, cfg)
+  local args, sys_opts
   local orig = vim.system
-  vim.system = function(a, _, on_exit)
-    args = a
+  vim.system = function(a, o, on_exit)
+    args, sys_opts = a, o
     on_exit(obj)
     return {}
   end
   local result
   local ok, err = pcall(function()
-    Client.new(CFG):request(opts, function(r)
+    Client.new(cfg or CFG):request(opts, function(r)
       result = r
     end)
     vim.wait(1000, function()
@@ -29,7 +30,7 @@ local function request(opts, obj)
   end)
   vim.system = orig
   assert(ok, err)
-  return result, args
+  return result, args, sys_opts
 end
 
 local function curl_ok(body, status)
@@ -122,6 +123,27 @@ describe("redmine.api.client", function()
       local _, args = request({ method = "PUT", path = "/issues/1.json", body = { issue = { notes = "hi" } } }, curl_ok("", 204))
       assert.equals("PUT", arg_after(args, "-X"))
       assert.same({ issue = { notes = "hi" } }, vim.json.decode(arg_after(args, "-d")))
+    end)
+
+    it("keeps credentials out of curl's command line", function()
+      local _, args, sys_opts = request({ path = "/issues.json" }, curl_ok("{}", 200))
+      local argv = table.concat(args, " ")
+      for _, secret in ipairs({ CFG.password, CFG.api_key, CFG.user .. ":" }) do
+        assert.is_nil(argv:find(secret, 1, true), "argv leaked " .. secret)
+      end
+      assert.equals("-", arg_after(args, "-K"))
+      assert.truthy(sys_opts.stdin:find(CFG.api_key, 1, true))
+    end)
+
+    it("hands curl a stdin config it parses into the right credentials", function()
+      local cfg = { url = "http://127.0.0.1:9", user = 'al"ice', password = [[pa\ss:w"rd]], api_key = "k3y" }
+      local _, _, sys_opts = request({ path = "/x" }, curl_ok("{}", 200), cfg)
+      -- --libcurl dumps the options curl actually parsed, even though the
+      -- connection to port 9 fails, so no server is needed.
+      local out = vim.system({ "curl", "-s", "-K", "-", "--libcurl", "-", "--max-time", "2", "http://127.0.0.1:9/" },
+        { stdin = sys_opts.stdin, text = true }):wait().stdout
+      assert.truthy(out:find([[CURLOPT_USERPWD, "al\"ice:pa\\ss:w\"rd"]], 1, true), out)
+      assert.truthy(out:find([["X-Redmine-API-Key: k3y"]], 1, true), out)
     end)
 
     it("never puts credentials into the debug log", function()

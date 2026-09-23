@@ -4,7 +4,9 @@
 -- against the user's production Redmine (HTTP Basic Auth + X-Redmine-API-Key).
 -- All requests run through vim.system(), which is non-blocking.
 --
--- Never logs credentials, API keys, or Authorization headers.
+-- Never logs credentials, API keys, or Authorization headers, and never
+-- passes them as command-line arguments (readable by any local user via
+-- `ps`): they go to curl on stdin as a config file (`-K -`).
 
 local debug_log = require("redmine.debug")
 
@@ -12,6 +14,12 @@ local Client = {}
 Client.__index = Client
 
 local DEFAULT_PAGE_SIZE = 100
+
+-- Quotes `s` as a curl config-file value (see -K in curl(1)), so a quote,
+-- backslash or newline in a credential can't break out of it.
+local function curl_config_value(s)
+  return '"' .. (s:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n"):gsub("\r", "\\r")) .. '"'
+end
 
 function Client.new(cfg)
   assert(cfg and cfg.url, "redmine: missing url")
@@ -84,10 +92,8 @@ function Client:request(opts, callback)
     "-S",
     "--max-time",
     tostring(self.timeout),
-    "-u",
-    self.user .. ":" .. self.password,
-    "-H",
-    "X-Redmine-API-Key: " .. self.api_key,
+    "-K",
+    "-",
     "-H",
     "Content-Type: application/json",
     "-X",
@@ -103,7 +109,10 @@ function Client:request(opts, callback)
 
   table.insert(args, url)
 
-  vim.system(args, { text = true }, function(obj)
+  local credentials = "user = " .. curl_config_value(self.user .. ":" .. self.password) .. "\n"
+    .. "header = " .. curl_config_value("X-Redmine-API-Key: " .. self.api_key) .. "\n"
+
+  vim.system(args, { text = true, stdin = credentials }, function(obj)
     vim.schedule(function()
       if obj.code ~= 0 then
         finish({

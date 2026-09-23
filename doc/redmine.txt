@@ -146,7 +146,8 @@ how many fields use it: >
 <
 It only fills in a field with no literal value and no field-specific `_cmd`.
 
-Credentials are never written to disk or logged. Local state is limited to
+Credentials are never written to disk, logged, or passed on the
+command line. Local state is limited to
 drafts and minimal watch metadata (issue id + last-seen `updated_on`).
 
 ==============================================================================
