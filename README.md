@@ -35,7 +35,7 @@ whichever matches your setup.
 {
   "rw1nkler/redmine.nvim",
   dependencies = { "nvim-telescope/telescope.nvim" }, -- optional
-  opts = {}, -- calls setup({}); pass your own options instead
+  opts = {}, -- calls setup({})
 }
 ```
 
@@ -145,40 +145,28 @@ require("redmine").setup({
   draft_indicator = "[draft]",
   picker = "auto",          -- "auto" | "telescope" | "native"
 
-  -- Off by default: Telescope preview pane (description + key metadata)
-  -- for the highlighted entry in issue pickers.
-  preview = false,
-  preview_height = 0.25, -- fraction of height given to the preview pane
+  preview = false,          -- Telescope preview pane in issue pickers
+  preview_height = 0.25,    -- fraction of height given to it
 
-  -- Off by default: also fire an OS-level desktop notification
-  -- (notify-send/osascript) on watched-issue updates, on top of
-  -- vim.notify; no-ops silently if no supported notifier is installed.
-  desktop_notifications = false,
+  desktop_notifications = false, -- OS-level notification on watched-issue updates
 
-  -- Columns for each issue in pickers, in order (unknown names warn once
-  -- and are skipped). Available: id, subject, status, tracker, priority,
-  -- category, milestone, project, assignee, author, progress, created,
-  -- created_date, updated, updated_date, due_date, start_date
+  -- Available: id, subject, status, tracker, priority, category, milestone,
+  -- project, assignee, author, progress, created, created_date, updated,
+  -- updated_date, due_date, start_date
   issue_columns = { "id", "status", "subject", "assignee", "updated", "milestone" },
 
-  -- Columns for each project in the project picker, in order. Available:
-  -- id, name, identifier, status, visibility, description, created,
-  -- updated. status colors via RedmineProjectStatusActive/Closed/Archived.
+  -- Available: id, name, identifier, status, visibility, description,
+  -- created, updated
   project_columns = { "id", "name", "identifier", "status" },
 
-  -- Highlight per exact status name; unlisted names fall back to
-  -- status_highlight_open/_closed based on issue.status.is_closed.
   status_highlights = {}, -- e.g. { ["In Progress"] = "DiagnosticInfo" }
-  status_highlight_open = "RedmineStatusOpen",
-  status_highlight_closed = "RedmineStatusClosed",
+  status_highlight_open = "RedmineStatusOpen",     -- fallback for unlisted
+  status_highlight_closed = "RedmineStatusClosed", -- status names
 
-  -- Icon before the subject for "notable" priorities only (e.g. a plain
-  -- "Normal" shows none). Keyed by exact priority name.
-  priority_icons = {
+  priority_icons = { -- shown before the subject; unlisted priorities get none
     Low = "▽", High = "△", Urgent = "▲", Immediate = "‼",
   },
 
-  -- Highlight group for that icon, keyed by priority name.
   priority_highlights = {
     Low = "RedminePriorityLow", Normal = "RedminePriorityNormal",
     High = "RedminePriorityHigh", Urgent = "RedminePriorityUrgent",

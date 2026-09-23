@@ -44,7 +44,7 @@ lazy.nvim (https://github.com/folke/lazy.nvim): >lua
     {
       "rw1nkler/redmine.nvim",
       dependencies = { "nvim-telescope/telescope.nvim" }, -- optional
-      opts = {}, -- calls setup({}); pass your own options instead
+      opts = {}, -- calls setup({})
     }
 <
 vim-plug (https://github.com/junegunn/vim-plug): >vim
@@ -106,8 +106,7 @@ precedence over env vars: >lua
       user = "yourname",
       password = "yourpassword",
       api_key = "your-api-key",
-      -- Or, instead of the literals above, a command whose trimmed stdout
-      -- is used as the value (see the _CMD env vars above):
+      -- Or a command instead of a literal (see the _CMD env vars above):
       -- url_cmd = "pass show redmine/url",
       -- user_cmd = "pass show redmine/user",
       -- password_cmd = "pass show redmine/password",
@@ -122,40 +121,28 @@ precedence over env vars: >lua
       draft_indicator = "[draft]",
       picker = "auto",          -- "auto" | "telescope" | "native"
 
-      -- Off by default. When true, issue pickers show a Telescope preview
-      -- pane (description + key metadata) for the highlighted entry.
-      preview = false,
-      preview_height = 0.25,
+      preview = false,          -- Telescope preview pane in issue pickers
+      preview_height = 0.25,    -- fraction of height given to it
 
-      -- Off by default. When true, a watched-issue update also fires an
-      -- OS-level desktop notification (notify-send on Linux, osascript on
-      -- macOS) on top of the existing vim.notify.
-      desktop_notifications = false,
+      desktop_notifications = false, -- OS-level notification on watched-issue updates
 
-      -- Columns shown for each issue in pickers, in order. Pick any subset of:
-      --   id, subject, status, tracker, priority, category, milestone, project,
-      --   assignee, author, progress, created, created_date, updated,
-      --   updated_date, due_date, start_date
+      -- Available: id, subject, status, tracker, priority, category, milestone,
+      -- project, assignee, author, progress, created, created_date, updated,
+      -- updated_date, due_date, start_date
       issue_columns = { "id", "status", "subject", "assignee", "updated", "milestone" },
 
-      -- Columns shown for each project in the project picker, in order. Pick
-      -- any subset of: id, name, identifier, status, visibility, description,
-      -- created, updated.
+      -- Available: id, name, identifier, status, visibility, description,
+      -- created, updated
       project_columns = { "id", "name", "identifier", "status" },
 
-      -- Highlight group applied to the status name, keyed by exact status
-      -- name on your instance. Falls back to status_highlight_open/closed.
       status_highlights = {}, -- e.g. { ["In Progress"] = "DiagnosticInfo" }
-      status_highlight_open = "RedmineStatusOpen",
-      status_highlight_closed = "RedmineStatusClosed",
+      status_highlight_open = "RedmineStatusOpen",     -- fallback for unlisted
+      status_highlight_closed = "RedmineStatusClosed", -- status names
 
-      -- Icon shown right before the subject, but ONLY for "notable"
-      -- priorities. Keyed by exact priority name on your instance.
-      priority_icons = {
+      priority_icons = { -- shown before the subject; unlisted priorities get none
         Low = "▽", High = "△", Urgent = "▲", Immediate = "‼",
       },
 
-      -- Highlight group used to color that icon, keyed by exact priority name.
       priority_highlights = {
         Low = "RedminePriorityLow", Normal = "RedminePriorityNormal",
         High = "RedminePriorityHigh", Urgent = "RedminePriorityUrgent",
