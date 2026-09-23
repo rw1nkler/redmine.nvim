@@ -60,3 +60,74 @@ jobs:
 
       - name: Run unit tests
         run: ./test/run_unit_tests.sh
+
+  # Every installation method documented in README.md's "Installation"
+  # section, each verified to actually load the plugin (:Redmine exists)
+  # from this exact checkout -- not just that the snippet looks plausible.
+  install:
+    name: install via ${{ matrix.manager }}
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    strategy:
+      fail-fast: false
+      matrix:
+        manager: [native-packages, vim.pack, vim-plug, lazy.nvim]
+    steps:
+      - name: Install git/curl
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates curl
+
+      - uses: actions/checkout@v4
+
+      - name: Install Neovim
+        run: |
+          curl -sL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" -o /tmp/nvim.tar.gz
+          mkdir -p /opt/nvim
+          tar xzf /tmp/nvim.tar.gz -C /opt/nvim --strip-components=1
+          echo "/opt/nvim/bin" >> "$GITHUB_PATH"
+
+      - name: Set up ${{ matrix.manager }} and verify redmine.nvim loads
+        env:
+          MANAGER: ${{ matrix.manager }}
+        run: |
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          mkdir -p "$XDG_CONFIG_HOME/nvim" "$XDG_DATA_HOME"
+
+          case "$MANAGER" in
+            native-packages)
+              mkdir -p "$XDG_DATA_HOME/nvim/site/pack/plugins/start"
+              ln -s "$GITHUB_WORKSPACE" "$XDG_DATA_HOME/nvim/site/pack/plugins/start/redmine.nvim"
+              ;;
+            vim.pack)
+              cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
+          vim.pack.add({ "$GITHUB_WORKSPACE" })
+          EOF
+              ;;
+            vim-plug)
+              mkdir -p "$XDG_DATA_HOME/nvim/site/autoload"
+              curl -sL -o "$XDG_DATA_HOME/nvim/site/autoload/plug.vim" \
+                https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
+              cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
+          vim.cmd([[
+          call plug#begin()
+          Plug '$GITHUB_WORKSPACE'
+          call plug#end()
+          ]])
+          EOF
+              ;;
+            lazy.nvim)
+              git clone --depth 1 -q https://github.com/folke/lazy.nvim "$XDG_DATA_HOME/nvim/lazy/lazy.nvim"
+              cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
+          vim.opt.rtp:prepend("$XDG_DATA_HOME/nvim/lazy/lazy.nvim")
+          require("lazy").setup({
+            { dir = "$GITHUB_WORKSPACE", opts = {} },
+          }, { root = "$XDG_DATA_HOME/nvim/lazy" })
+          EOF
+              ;;
+          esac
+
+          nvim --headless \
+            -c "lua if vim.fn.exists(':Redmine') ~= 2 then print('FAIL: redmine.nvim did not load'); vim.cmd('cquit 1') end" \
+            -c "qa!"

@@ -36,36 +36,39 @@ Requirements                                          *redmine-requirements*
 ==============================================================================
 Installation                                          *redmine-installation*
 
-Install with any standard Neovim plugin manager, then call `setup()` (or
-just set the `REDMINE_*` env vars described in |redmine-configuration| --
-`setup()` is optional).
+`setup()` is optional if you're only using the `REDMINE_*` env vars (see
+|redmine-configuration|). The four methods below are equivalent -- pick
+whichever matches your setup.
 
-Using lazy.nvim (https://github.com/folke/lazy.nvim): >lua
+lazy.nvim (https://github.com/folke/lazy.nvim): >lua
     {
       "rw1nkler/redmine.nvim",
-      dependencies = {
-        "nvim-telescope/telescope.nvim", -- optional, for the richer picker
-      },
-      opts = {
-        -- see |redmine-configuration|; {} is enough if you're using the
-        -- REDMINE_URL/USER/PASSWORD/API_KEY env vars
-      },
+      dependencies = { "nvim-telescope/telescope.nvim" }, -- optional
+      opts = {}, -- calls setup({}); pass your own options instead
     }
 <
-Using packer.nvim (https://github.com/wbthomason/packer.nvim): >lua
-    use({
-      "rw1nkler/redmine.nvim",
-      requires = { "nvim-telescope/telescope.nvim" }, -- optional
-      config = function()
-        require("redmine").setup({})
-      end,
-    })
-<
-Using vim-plug (https://github.com/junegunn/vim-plug): >vim
+vim-plug (https://github.com/junegunn/vim-plug): >vim
     Plug 'nvim-telescope/telescope.nvim' " optional
     Plug 'rw1nkler/redmine.nvim'
 <
 >lua
+    require("redmine").setup({})
+<
+Native packages -- no plugin manager needed, Neovim's built-in
+|packages|: >sh
+    git clone --depth 1 https://github.com/nvim-telescope/telescope.nvim \
+      ~/.local/share/nvim/site/pack/plugins/start/telescope.nvim  # optional
+    git clone --depth 1 https://github.com/rw1nkler/redmine.nvim \
+      ~/.local/share/nvim/site/pack/plugins/start/redmine.nvim
+<
+>lua
+    require("redmine").setup({})
+<
+vim.pack -- Neovim 0.12+'s built-in package manager (|vim.pack|): >lua
+    vim.pack.add({
+      "https://github.com/nvim-telescope/telescope.nvim", -- optional
+      "https://github.com/rw1nkler/redmine.nvim",
+    })
     require("redmine").setup({})
 <
 
