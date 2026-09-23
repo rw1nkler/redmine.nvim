@@ -2,3 +2,6 @@ test/redmine/.env
 test/redmine/.env.integration
 test/redmine/nginx/htpasswd
 doc/tags
+luacov.stats.out
+luacov.report.out
+luacov.report.html

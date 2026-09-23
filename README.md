@@ -300,7 +300,17 @@ Requires [luacheck](https://github.com/lunarmodules/luacheck):
 luacheck lua plugin test/unit
 ```
 
-Tests and linting run in CI on every push and PR.
+### Coverage
+
+Requires [luacov](https://github.com/lunarmodules/luacov) (`luarocks install luacov`):
+
+```sh
+./test/run_coverage.sh
+```
+
+Prints a per-file summary and writes `luacov.report.html`.
+
+Tests, linting, and coverage run in CI on every push and PR.
 
 ## License
 

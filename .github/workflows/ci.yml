@@ -61,6 +61,43 @@ jobs:
       - name: Run unit tests
         run: ./test/run_unit_tests.sh
 
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install git/curl
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates curl
+
+      - uses: actions/checkout@v4
+
+      - name: Install Neovim
+        run: |
+          curl -sL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" -o /tmp/nvim.tar.gz
+          mkdir -p /opt/nvim
+          tar xzf /tmp/nvim.tar.gz -C /opt/nvim --strip-components=1
+          echo "/opt/nvim/bin" >> "$GITHUB_PATH"
+
+      - name: Install plenary.nvim and luacov
+        run: |
+          mkdir -p "$HOME/.local/share/nvim/site/pack/vendor/start"
+          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim \
+            "$HOME/.local/share/nvim/site/pack/vendor/start/plenary.nvim"
+          apt-get install -y luarocks lua5.1 liblua5.1-0-dev
+          luarocks install luacov
+
+      - name: Run tests under coverage
+        run: ./test/run_coverage.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luacov-report
+          path: |
+            luacov.report.out
+            luacov.report.html
+
   # Every installation method documented in README.md's "Installation"
   # section, each verified to actually load the plugin (:Redmine exists)
   # from this exact checkout -- not just that the snippet looks plausible.
