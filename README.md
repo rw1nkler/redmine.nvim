@@ -207,6 +207,7 @@ Opens when you select an issue from a picker, or via `:RedmineRefresh` /
 
 Changes made with `s`, `p`, `a`, `t`, `c`, and `D` are staged locally.
 They are sent to Redmine together when you save with `:w`, `<C-s>`, or `W`.
+Refreshing keeps them; `U` discards them.
 
 Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
 

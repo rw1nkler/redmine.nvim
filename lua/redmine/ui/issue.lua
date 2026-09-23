@@ -341,16 +341,8 @@ local function set_keymaps(buf, issue_id)
   end, "Redmine: toggle watch")
 
   map("r", function()
-    local pending = vim.b[buf].redmine_pending or {}
-    if vim.tbl_count(pending) > 0 then
-      local choice =
-        vim.fn.confirm(string.format("Discard %d unsent change(s) and refresh from Redmine?", vim.tbl_count(pending)), "&Discard && Refresh\n&Cancel", 2)
-      if choice ~= 1 then
-        return
-      end
-    end
     M.open(issue_id)
-  end, "Redmine: refresh")
+  end, "Redmine: refresh (keeps staged changes)")
 
   map("s", function()
     require("redmine.ui.status").pick_status(issue_id, function(status)
@@ -419,9 +411,9 @@ local function set_keymaps(buf, issue_id)
   require("redmine.ui.hints").map_show(buf)
 end
 
---- Open (or refresh) the buffer for `issue_id`. Always fetches fresh data
---- and discards any pending staged edits (a refresh means "start over from
---- what Redmine actually has").
+--- Open (or refresh) the buffer for `issue_id`. Always fetches fresh data;
+--- staged edits survive and are re-applied on top of it. Only `U` and a
+--- successful send clear them.
 function M.open(issue_id)
   local client, err = redmine.get_client()
   if not client then
@@ -437,6 +429,7 @@ function M.open(issue_id)
 
     local issue = result.issue
     local buf = bufname.find_existing("issue", issue_id)
+    local pending = buf and vim.b[buf].redmine_pending or {}
     if not buf then
       -- listed=true so tabline plugins (barbar, etc.) show it as a tab,
       -- like the note/journal/description buffers already do.
@@ -467,19 +460,7 @@ function M.open(issue_id)
     vim.b[buf].redmine_kind = "issue"
     vim.b[buf].redmine_issue_id = issue_id
     vim.b[buf].redmine_issue_data = issue
-    vim.b[buf].redmine_pending = {}
-
-    local lines, journal_ranges, highlights = render(issue, {})
-    vim.bo[buf].modifiable = true
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    vim.bo[buf].modifiable = false
-    vim.bo[buf].modified = false
-    vim.b[buf].redmine_journal_ranges = journal_ranges
-
-    vim.api.nvim_buf_clear_namespace(buf, NS, 0, -1)
-    for _, h in ipairs(highlights) do
-      vim.api.nvim_buf_set_extmark(buf, NS, h.line, h.col_start, { end_col = h.col_end, hl_group = h.hl_group })
-    end
+    vim.b[buf].redmine_pending = pending
 
     vim.api.nvim_set_current_buf(buf)
 
@@ -488,7 +469,7 @@ function M.open(issue_id)
     vim.wo[0][0].linebreak = true
     vim.wo[0][0].breakindent = true
 
-    apply_folds(journal_ranges)
+    rerender(buf)
 
     -- Only mark the watched issue as seen once it has actually been fetched
     -- and displayed successfully, per the plan's "what counts as seen".

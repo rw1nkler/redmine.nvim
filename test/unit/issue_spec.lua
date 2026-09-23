@@ -70,6 +70,33 @@ describe("redmine.ui.issue.open", function()
     assert.equals("indent", vim.wo.foldmethod)
     assert.is_false(vim.wo.wrap)
   end)
+
+  it("keeps staged changes across :RedmineRefresh and re-opening", function()
+    issue_ui.open(5)
+    local buf = vim.api.nvim_get_current_buf()
+    vim.b[buf].redmine_pending = { status = { id = 3, name = "Resolved" } }
+
+    require("redmine.commands").refresh()
+    assert.equals("Resolved", vim.b[buf].redmine_pending.status.name)
+    issue_ui.open(5)
+    assert.equals("Resolved", vim.b[buf].redmine_pending.status.name)
+    assert.truthy(vim.tbl_contains(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "1 pending change -- W to send, U to discard"))
+  end)
+
+  it("clears staged changes once they're sent", function()
+    issue_ui.open(5)
+    local buf = vim.api.nvim_get_current_buf()
+    vim.b[buf].redmine_pending = { status = { id = 3, name = "Resolved" } }
+
+    local orig_confirm, orig_notify = vim.fn.confirm, vim.notify
+    vim.fn.confirm = function()
+      return 1
+    end
+    vim.notify = function() end
+    vim.cmd.write()
+    vim.fn.confirm, vim.notify = orig_confirm, orig_notify
+    assert.same({}, vim.b[buf].redmine_pending)
+  end)
 end)
 
 describe("redmine.ui.issue", function()
