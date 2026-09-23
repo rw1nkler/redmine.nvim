@@ -1,5 +1,8 @@
 # redmine.nvim
 
+[![CI](https://github.com/rw1nkler/redmine.nvim/actions/workflows/ci.yml/badge.svg)](https://github.com/rw1nkler/redmine.nvim/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 A lightweight Neovim client for Redmine, for programmers who work primarily
 from the command line. Redmine remains the source of truth: the plugin
 never maintains a local cache of issues or journals. There is no AI
@@ -14,6 +17,51 @@ milestone breakdown.
 - `curl`
 - Optional: [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
   for a richer picker (falls back to `vim.ui.select` otherwise)
+- Optional: [which-key.nvim](https://github.com/folke/which-key.nvim) for the
+  on-demand `?` keymap hints described below
+
+## Installation
+
+Install with any standard Neovim plugin manager, then call `setup()` (or
+just set the `REDMINE_*` env vars described below -- `setup()` is optional).
+
+Using [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{
+  "rw1nkler/redmine.nvim",
+  dependencies = {
+    "nvim-telescope/telescope.nvim", -- optional, for the richer picker
+  },
+  opts = {
+    -- see Configuration below; {} is enough if you're using the
+    -- REDMINE_URL/USER/PASSWORD/API_KEY env vars
+  },
+}
+```
+
+Using [packer.nvim](https://github.com/wbthomason/packer.nvim):
+
+```lua
+use({
+  "rw1nkler/redmine.nvim",
+  requires = { "nvim-telescope/telescope.nvim" }, -- optional
+  config = function()
+    require("redmine").setup({})
+  end,
+})
+```
+
+Using [vim-plug](https://github.com/junegunn/vim-plug):
+
+```vim
+Plug 'nvim-telescope/telescope.nvim' " optional
+Plug 'rw1nkler/redmine.nvim'
+```
+
+```lua
+require("redmine").setup({})
+```
 
 ## Configuration
 
@@ -361,3 +409,18 @@ runtimepath.
 ```
 ./test/run_unit_tests.sh
 ```
+
+## Linting
+
+Requires [luacheck](https://github.com/lunarmodules/luacheck).
+
+```
+luacheck lua plugin test/unit
+```
+
+Both the unit tests and luacheck run in CI on every push/PR; see
+`.github/workflows/ci.yml`.
+
+## License
+
+[Apache License 2.0](LICENSE).

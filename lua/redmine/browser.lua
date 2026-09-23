@@ -19,9 +19,9 @@ function M.open_issue(issue_id)
   -- vim.ui.open launches the opener command detached/async and returns the
   -- job handle immediately (or nil + an error message if no opener command
   -- could be found at all) -- it does not wait for the browser to exit.
-  local _, err = vim.ui.open(full_url)
-  if err then
-    vim.notify("Redmine: failed to open " .. full_url .. " (" .. err .. ")", vim.log.levels.ERROR)
+  local _, open_err = vim.ui.open(full_url)
+  if open_err then
+    vim.notify("Redmine: failed to open " .. full_url .. " (" .. open_err .. ")", vim.log.levels.ERROR)
   end
 end
 
