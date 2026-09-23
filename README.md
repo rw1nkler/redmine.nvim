@@ -107,7 +107,7 @@ REDMINE_PASSWORD_CMD=pass show redmine/password
 REDMINE_API_KEY_CMD=security find-generic-password -s redmine -w
 ```
 
-A literal value always wins over its `_CMD` counterpart.
+A literal value always takes precedence over its `_CMD` counterpart.
 
 `REDMINE_CREDENTIALS_CMD` (or `credentials_cmd`) runs one command printing
 a JSON object covering any of `url`/`user`/`password`/`api_key`, invoked
