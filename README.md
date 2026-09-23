@@ -28,7 +28,8 @@ directory permissions).
 Configuration below). The four methods below are equivalent -- pick
 whichever matches your setup.
 
-### lazy.nvim
+<details open>
+<summary>lazy.nvim</summary>
 
 ```lua
 {
@@ -38,7 +39,10 @@ whichever matches your setup.
 }
 ```
 
-### vim-plug
+</details>
+
+<details>
+<summary>vim-plug</summary>
 
 ```vim
 Plug 'nvim-telescope/telescope.nvim' " optional
@@ -49,9 +53,10 @@ Plug 'rw1nkler/redmine.nvim'
 require("redmine").setup({})
 ```
 
-### Native packages
+</details>
 
-No plugin manager needed -- Neovim's built-in `:help packages`:
+<details>
+<summary>Native packages (no plugin manager, <code>:help packages</code>)</summary>
 
 ```sh
 git clone --depth 1 https://github.com/nvim-telescope/telescope.nvim \
@@ -64,9 +69,10 @@ git clone --depth 1 https://github.com/rw1nkler/redmine.nvim \
 require("redmine").setup({})
 ```
 
-### vim.pack
+</details>
 
-Neovim 0.12+'s built-in package manager (`:help vim.pack`):
+<details>
+<summary>vim.pack (built into Neovim 0.12+, <code>:help vim.pack</code>)</summary>
 
 ```lua
 vim.pack.add({
@@ -75,6 +81,8 @@ vim.pack.add({
 })
 require("redmine").setup({})
 ```
+
+</details>
 
 ## Configuration
 
@@ -87,14 +95,10 @@ REDMINE_PASSWORD=yourpassword
 REDMINE_API_KEY=your-api-key
 ```
 
-Putting the literal password/API key (or even the url, if it's an internal
-hostname you'd rather not have sitting in plaintext) in an env var or in
-your Neovim config means the secret sits in plaintext in your shell rc or
-dotfiles. For a safer option, point the plugin at a command that prints
-the value instead -- it's run once per session (cached in memory) and its
-output is never logged or written to disk. Use whatever secret store you
-already have: a password manager CLI, the OS keychain, a GPG-encrypted
-file, etc.
+Each var has a `_CMD` counterpart (`REDMINE_URL_CMD`, `REDMINE_USER_CMD`, ...)
+whose trimmed stdout is used instead of a literal value -- e.g. a password
+manager CLI, the OS keychain, `gpg -d`. Run once per session, cached in
+memory, never logged or written to disk:
 
 ```
 REDMINE_URL_CMD=pass show redmine/url
@@ -103,26 +107,22 @@ REDMINE_PASSWORD_CMD=pass show redmine/password
 REDMINE_API_KEY_CMD=security find-generic-password -s redmine -w
 ```
 
-`REDMINE_USER_CMD` works the same way. A literal `REDMINE_URL` /
-`REDMINE_PASSWORD` / `REDMINE_API_KEY` always wins over its `_CMD`
-counterpart if both are set.
+A literal value always wins over its `_CMD` counterpart.
 
-If your secret-store CLI is slow to start up (e.g. `bw`), running it four
-times -- once per field -- adds up. `REDMINE_CREDENTIALS_CMD` (or the
-`credentials_cmd` `setup()` option) runs a single command that prints one
-JSON object covering any of `url`/`user`/`password`/`api_key`, and is only
-invoked once per session no matter how many fields pull from it:
+`REDMINE_CREDENTIALS_CMD` (or `credentials_cmd`) runs one command printing
+a JSON object covering any of `url`/`user`/`password`/`api_key`, invoked
+once per session regardless of how many fields use it. Fills in only a
+field with no literal value and no field-specific `_cmd`:
 
 ```
 REDMINE_CREDENTIALS_CMD=bw get item Redmine | jq -c '{url: (.fields[]|select(.name=="url").value), user: .login.username, password: .login.password, api_key: (.fields[]|select(.name=="api_key").value)}'
 ```
 
-It's only used to fill in a field that has no literal value and no
-field-specific `_cmd` of its own -- you can still override just one field
-with its own `_cmd`, or a literal, alongside it.
-
 Or call `setup()` explicitly (e.g. from your Neovim config), which takes
 precedence over env vars:
+
+<details>
+<summary>Full <code>setup()</code> reference</summary>
 
 ```lua
 require("redmine").setup({
@@ -186,6 +186,8 @@ require("redmine").setup({
   },
 })
 ```
+
+</details>
 
 Example: `#3   △ Payment timeout          In Progress   20%` -- the △ only appears because that issue's priority is High; a Normal-priority issue shows no icon, just the plain subject. "In Progress" renders in `RedmineStatusOpen`, a closed status in `RedmineStatusClosed`.
 
@@ -335,6 +337,9 @@ anything in your config unasked. If you want a `<leader>r`-prefixed
 shortcut to every command, add something like this to your own
 `init.lua`:
 
+<details>
+<summary>Full <code>&lt;leader&gt;r</code>-prefixed example</summary>
+
 ```lua
 vim.keymap.set('n', '<leader>rr', '<cmd>Redmine<CR>', { desc = 'Redmine: main menu' })
 vim.keymap.set('n', '<leader>rm', '<cmd>RedmineMyIssues<CR>', { desc = 'Redmine: my open issues' })
@@ -356,6 +361,8 @@ vim.keymap.set('n', '<leader>rb', '<cmd>RedmineFromBranch<CR>', { desc = 'Redmin
 vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
 vim.keymap.set('n', '<leader>rB', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
 ```
+
+</details>
 
 `rf`/`rW`/`rU` (refresh/watch/unwatch) only do something when run from
 inside an issue buffer -- from anywhere else they warn instead of
