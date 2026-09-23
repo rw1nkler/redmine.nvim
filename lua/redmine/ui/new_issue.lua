@@ -20,6 +20,7 @@ local project_ui = require("redmine.ui.project")
 local picker = require("redmine.ui.picker")
 local bufname = require("redmine.ui.bufname")
 local compose = require("redmine.ui.compose")
+local api_error = require("redmine.api.client").describe_error
 
 local M = {}
 
@@ -76,7 +77,7 @@ local function open_compose(project, tracker, subject, priority, assignee)
     }, function(result)
       if not result.ok then
         vim.notify(
-          "Redmine: failed to create issue (" .. (result.error or "error") .. "). Your text is preserved in this buffer.",
+          "Redmine: failed to create issue (" .. api_error(result) .. "). Your text is preserved in this buffer.",
           vim.log.levels.ERROR
         )
         return

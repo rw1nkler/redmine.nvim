@@ -106,6 +106,10 @@ if created.ok then
   end
 end
 
+local rejected = await(issues_api.create, client, { project_id = "redmine-nvim-test", subject = "" })
+local why = require("redmine.api.client").describe_error(rejected)
+check("a rejected write says why", not rejected.ok and why:find("Subject", 1, true) ~= nil, why)
+
 -- A note bigger than the OS allows in one command-line argument, with
 -- characters that need escaping on the way to curl.
 if created.ok then

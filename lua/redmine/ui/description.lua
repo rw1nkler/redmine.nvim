@@ -14,6 +14,7 @@ local capabilities = require("redmine.api.capabilities")
 local bufname = require("redmine.ui.bufname")
 local format = require("redmine.ui.format")
 local compose = require("redmine.ui.compose")
+local api_error = require("redmine.api.client").describe_error
 
 local M = {}
 
@@ -40,7 +41,7 @@ local function send_immediately(buf, issue_id, description)
         "Redmine: failed to update description of #"
           .. issue_id
           .. " ("
-          .. (result.error or "error")
+          .. api_error(result)
           .. "). Your edits are preserved in this buffer.",
         vim.log.levels.ERROR
       )

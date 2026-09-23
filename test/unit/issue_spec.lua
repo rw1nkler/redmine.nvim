@@ -332,3 +332,38 @@ describe("redmine.ui.issue sending staged changes with a draft note", function()
     assert.same({ status_id = 3 }, puts[1])
   end)
 end)
+
+describe("redmine.ui.issue sending staged changes Redmine rejects", function()
+  it("says why, and keeps the changes staged", function()
+    local redmine = require("redmine.init")
+    local orig = { get_client = redmine.get_client, confirm = vim.fn.confirm, notify = vim.notify }
+    local notified = {}
+    redmine.get_client = function()
+      return {
+        request = function(_, opts, cb)
+          if opts.method == "PUT" then
+            return cb({ ok = false, status = 422, error = "unprocessable", errors = { "Assignee is invalid" } })
+          end
+          cb({ ok = true, status = 200, body = { issue = { id = 5, subject = "S", status = { name = "New" }, journals = {} } } })
+        end,
+      }
+    end
+    vim.fn.confirm = function()
+      return 1
+    end
+    vim.notify = function(msg)
+      table.insert(notified, msg)
+    end
+
+    issue_ui.open(5)
+    local buf = vim.api.nvim_get_current_buf()
+    vim.b[buf].redmine_pending = { assignee = { id = 7, name = "Rep Orter" } }
+    vim.cmd.write()
+    local pending = vim.b[buf].redmine_pending
+
+    redmine.get_client, vim.fn.confirm, vim.notify = orig.get_client, orig.confirm, orig.notify
+    vim.cmd("silent! %bwipeout!")
+    assert.truthy(notified[#notified]:find("Assignee is invalid", 1, true), notified[#notified])
+    assert.equals(7, pending.assignee.id)
+  end)
+end)

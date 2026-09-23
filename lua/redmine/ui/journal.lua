@@ -10,6 +10,7 @@ local capabilities = require("redmine.api.capabilities")
 local bufname = require("redmine.ui.bufname")
 local format = require("redmine.ui.format")
 local compose = require("redmine.ui.compose")
+local api_error = require("redmine.api.client").describe_error
 
 local M = {}
 
@@ -48,7 +49,7 @@ local function send_edit(buf, issue_id, journal_id)
         )
       else
         vim.notify(
-          "Redmine: failed to update journal (" .. (result.error or "error") .. "). Your edits are preserved in this buffer.",
+          "Redmine: failed to update journal (" .. api_error(result) .. "). Your edits are preserved in this buffer.",
           vim.log.levels.ERROR
         )
       end

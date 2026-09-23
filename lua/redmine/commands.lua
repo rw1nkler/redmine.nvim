@@ -7,6 +7,7 @@ local note = require("redmine.ui.note")
 local drafts = require("redmine.storage.drafts")
 local capabilities = require("redmine.api.capabilities")
 local debug_log = require("redmine.debug")
+local api_error = require("redmine.api.client").describe_error
 
 local M = {}
 
@@ -321,7 +322,7 @@ local function pick_draft_issue_for(prompt, on_select)
       local issues = (result.ok and result.issues) or {}
       local missing = "(issue not found on Redmine)"
       if not result.ok then
-        vim.notify("Redmine: couldn't fetch issue details for drafts (" .. (result.error or "error") .. ")", vim.log.levels.WARN)
+        vim.notify("Redmine: couldn't fetch issue details for drafts (" .. api_error(result) .. ")", vim.log.levels.WARN)
         missing = "(couldn't fetch issue details)"
       end
 

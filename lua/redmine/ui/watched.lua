@@ -7,6 +7,7 @@ local issues_api = require("redmine.api.issues")
 local watches = require("redmine.storage.watches")
 local picker = require("redmine.ui.picker")
 local notify = require("redmine.notify")
+local api_error = require("redmine.api.client").describe_error
 
 local M = {}
 
@@ -98,7 +99,7 @@ function M.open(opts)
   opts = opts or {}
   fetch_watched(function(result)
     if not result.ok then
-      vim.notify("Redmine: failed to check watched issues (" .. (result.error or "error") .. ")", vim.log.levels.ERROR)
+      vim.notify("Redmine: failed to check watched issues (" .. api_error(result) .. ")", vim.log.levels.ERROR)
       return
     end
     -- Listed so `w` can still unwatch them; not dropped automatically, since

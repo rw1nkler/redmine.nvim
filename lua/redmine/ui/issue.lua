@@ -12,6 +12,7 @@ local watches = require("redmine.storage.watches")
 local drafts = require("redmine.storage.drafts")
 local format = require("redmine.ui.format")
 local bufname = require("redmine.ui.bufname")
+local api_error = require("redmine.api.client").describe_error
 
 local M = {}
 
@@ -275,7 +276,7 @@ local function send_pending(buf, issue_id)
   require("redmine.ui.status").apply_changes(issue_id, fields, function(result)
     if not result.ok then
       vim.notify(
-        "Redmine: failed to send changes to #" .. issue_id .. " (" .. (result.error or "error") .. "). Your pending changes are preserved.",
+        "Redmine: failed to send changes to #" .. issue_id .. " (" .. api_error(result) .. "). Your pending changes are preserved.",
         vim.log.levels.ERROR
       )
       return
@@ -446,7 +447,7 @@ function M.open(issue_id)
 
   issues_api.get(client, issue_id, { include_journals = true }, function(result)
     if not result.ok then
-      vim.notify("Redmine: failed to fetch issue #" .. issue_id .. " (" .. (result.error or "error") .. ")", vim.log.levels.ERROR)
+      vim.notify("Redmine: failed to fetch issue #" .. issue_id .. " (" .. api_error(result) .. ")", vim.log.levels.ERROR)
       return
     end
 

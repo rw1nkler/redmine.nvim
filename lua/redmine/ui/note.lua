@@ -9,6 +9,7 @@ local drafts = require("redmine.storage.drafts")
 local capabilities = require("redmine.api.capabilities")
 local bufname = require("redmine.ui.bufname")
 local compose = require("redmine.ui.compose")
+local api_error = require("redmine.api.client").describe_error
 
 local M = {}
 
@@ -140,7 +141,7 @@ function M.send(issue_id)
     capabilities.set("add_note", result.ok)
     if not result.ok then
       vim.notify(
-        "Redmine: failed to send note to #" .. issue_id .. " (" .. (result.error or "error") .. "). Draft preserved.",
+        "Redmine: failed to send note to #" .. issue_id .. " (" .. api_error(result) .. "). Draft preserved.",
         vim.log.levels.ERROR
       )
       return

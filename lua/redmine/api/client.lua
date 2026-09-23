@@ -170,6 +170,15 @@ function Client:request(opts, callback)
   end
 end
 
+--- Why a request failed, for a message: Redmine's own validation errors
+--- ("Assignee is invalid") when it gave any, else the error name.
+function Client.describe_error(result)
+  if result.errors and #result.errors > 0 then
+    return table.concat(result.errors, "; ")
+  end
+  return result.error or "error"
+end
+
 --- Fetch every page of a list endpoint, following Redmine's
 --- limit/offset/total_count pagination until all matching items have been
 --- retrieved. Nothing is persisted locally; the accumulated result is only
