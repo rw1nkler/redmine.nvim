@@ -220,7 +220,8 @@ candidate.
 ==============================================================================
 Keymaps                                                    *redmine-keymaps*
 
-Pickers: >
+Pickers -- applies to |:Redmine| and every other issue/project/menu
+picker: >
     <CR>   Select / open
     w      Watch / unwatch
     -      Go back
@@ -229,7 +230,8 @@ Pickers: >
 <
 `w`, `-`, and `s` are available in Telescope pickers.
 
-Issue buffer: >
+Issue buffer -- opens when you select an issue from a picker, or via
+|:RedmineRefresh| / |:RedmineFromBranch|: >
     n      New draft
     d      Open draft
     S      Send draft
@@ -254,7 +256,8 @@ are sent to Redmine together when you save with `:w`, `<C-s>`, or `W`.
 
 Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
 
-Draft, journal-edit, and description-edit buffers: >
+Draft, journal-edit, and description-edit buffers -- opened by `n`, `e`,
+and `D` above, or |:RedmineDraft|: >
     <C-s>  Save
     S      Send draft
     q      Close

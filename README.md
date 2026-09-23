@@ -168,6 +168,8 @@ candidate.
 
 ### Pickers
 
+Applies to `:Redmine` and every other issue/project/menu picker.
+
 | Key    | Action          |
 | ------ | --------------- |
 | `<CR>` | Select / open   |
@@ -179,6 +181,9 @@ candidate.
 `w`, `-`, and `s` are available in Telescope pickers.
 
 ### Issue buffer
+
+Opens when you select an issue from a picker, or via `:RedmineRefresh` /
+`:RedmineFromBranch`.
 
 | Key         | Action                   |
 | ----------- | ------------------------ |
@@ -205,7 +210,8 @@ They are sent to Redmine together when you save with `:w`, `<C-s>`, or `W`.
 
 Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
 
-Draft, journal-edit, and description-edit buffers:
+Draft, journal-edit, and description-edit buffers -- opened by `n`, `e`,
+and `D` above, or `:RedmineDraft`:
 
 | Key     | Action     |
 | ------- | ---------- |
