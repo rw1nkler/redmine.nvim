@@ -135,6 +135,36 @@ describe("redmine.ui.format", function()
     assert.truthy(status_hl)
   end)
 
+  describe("fixed column widths", function()
+    it("gives every issue column the same width whatever the values", function()
+      local explicit = config.explicit
+      config.explicit = vim.tbl_extend("force", explicit, {
+        issue_columns = { "id", "status", "subject", "assignee", "tracker", "milestone", "category", "author" },
+      })
+      local short = format.issue_line({
+        id = 1, subject = "x", status = { name = "New" }, assigned_to = { name = "Al" }, tracker = { name = "Bug" },
+        fixed_version = { name = "v1" }, category = { name = "UI" }, author = { name = "Bo" },
+      })
+      local long = format.issue_line({
+        id = 2, subject = string.rep("s", 80), status = { name = "Waiting for customer feedback" },
+        assigned_to = { name = "Maximilian Alexander von Humboldt" }, tracker = { name = "Feature request" },
+        fixed_version = { name = "Release 2026.10 hotfix" }, category = { name = "Authentication & SSO" },
+        author = { name = "Bartholomew Montgomery" },
+      })
+      config.explicit = explicit
+
+      assert.equals(vim.fn.strdisplaywidth(short), vim.fn.strdisplaywidth(long))
+      local _, cuts = long:gsub("…", "")
+      assert.equals(7, cuts) -- every column but the id was too long
+    end)
+
+    it("gives every project column the same width whatever the values", function()
+      local short = format.project_line({ id = 1, name = "P", identifier = "p", status = 1 })
+      local long = format.project_line({ id = 2, name = string.rep("n", 60), identifier = string.rep("i", 40), status = 1 })
+      assert.equals(vim.fn.strdisplaywidth(short), vim.fn.strdisplaywidth(long))
+    end)
+  end)
+
   describe("non-ASCII text", function()
     local subjects = {
       "Plain ASCII subject that is long enough to need truncating here",

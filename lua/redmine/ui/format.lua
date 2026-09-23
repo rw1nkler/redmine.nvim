@@ -3,9 +3,10 @@ local drafts = require("redmine.storage.drafts")
 
 local M = {}
 
--- Truncate/pad by display width, not bytes: byte-based :sub() cuts
--- multi-byte characters in half, and "%-Ns" padding misaligns columns
--- for any non-ASCII text.
+-- Every picker column is exactly its width: longer values are cut, with
+-- a trailing "…" so it's visible, and shorter ones padded. Measured in
+-- display width, not bytes: byte-based :sub() cuts multi-byte characters
+-- in half, and "%-Ns" padding misaligns columns for non-ASCII text.
 local function truncate(s, width)
   if vim.fn.strdisplaywidth(s) <= width then
     return s
@@ -13,13 +14,13 @@ local function truncate(s, width)
   local out, used = {}, 0
   for _, ch in ipairs(vim.fn.split(s, "\\zs")) do
     local w = vim.fn.strdisplaywidth(ch)
-    if used + w > width then
+    if used + w > width - 1 then
       break
     end
     used = used + w
     out[#out + 1] = ch
   end
-  return table.concat(out)
+  return table.concat(out) .. "…"
 end
 
 local function pad(s, width)
@@ -123,7 +124,7 @@ M.COLUMNS = {
   id = { width = 7, get = function(issue) return "#" .. tostring(issue.id) end },
   -- subject is handled specially in issue_entry() below: it gets a
   -- priority icon prefix instead of a plain get().
-  subject = { width = 50, get = function(issue) return truncate(issue.subject or "", 50) end },
+  subject = { width = 50, get = function(issue) return issue.subject or "" end },
   status = {
     width = 14,
     get = named("status"),
@@ -213,7 +214,7 @@ function M.issue_entry(issue, opts)
         end
       end
 
-      local text = col.get(issue) or ""
+      local text = truncate(col.get(issue) or "", col.width)
       local padded = pad(text, col.width)
       if col.highlight then
         local hl_group = col.highlight(issue)
@@ -372,8 +373,8 @@ end
 --- in config.project_columns.
 M.PROJECT_COLUMNS = {
   id = { width = 7, get = function(p) return "#" .. tostring(p.id) end },
-  name = { width = 30, get = function(p) return truncate(p.name or "", 30) end },
-  identifier = { width = 22, get = function(p) return truncate(p.identifier or "", 22) end },
+  name = { width = 30, get = function(p) return p.name or "" end },
+  identifier = { width = 22, get = function(p) return p.identifier or "" end },
   status = {
     width = 9,
     get = M.project_status_label,
@@ -383,7 +384,7 @@ M.PROJECT_COLUMNS = {
   description = {
     width = 50,
     get = function(p)
-      return truncate((p.description or ""):gsub("[\r\n]+", " "), 50)
+      return (p.description or ""):gsub("[\r\n]+", " ")
     end,
   },
   created = { width = 17, get = function(p) return M.format_iso_datetime(p.created_on) end },
@@ -418,7 +419,7 @@ function M.project_entry(project)
       if i > 1 then
         append(" ")
       end
-      local text = col.get(project) or ""
+      local text = truncate(col.get(project) or "", col.width)
       local padded = pad(text, col.width)
       if col.highlight then
         local hl_group = col.highlight(project)
