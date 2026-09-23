@@ -254,3 +254,70 @@ describe("redmine.ui.issue", function()
     end)
   end)
 end)
+
+describe("redmine.ui.issue sending staged changes with a draft note", function()
+  local tmp, orig, puts, answer, buttons
+
+  before_each(function()
+    tmp = vim.fn.tempname()
+    puts, buttons = {}, nil
+    local redmine = require("redmine.init")
+    orig = { state_dir = config.state_dir, get_client = redmine.get_client, confirm = vim.fn.confirm, notify = vim.notify }
+    config.state_dir = function()
+      return tmp
+    end
+    redmine.get_client = function()
+      return {
+        request = function(_, opts, cb)
+          if opts.method == "PUT" then
+            table.insert(puts, opts.body.issue)
+            return cb({ ok = true, status = 204 })
+          end
+          cb({ ok = true, status = 200, body = { issue = { id = 5, subject = "S", status = { name = "New" }, journals = {} } } })
+        end,
+      }
+    end
+    vim.fn.confirm = function(_, b)
+      buttons = b
+      return answer
+    end
+    vim.notify = function() end
+  end)
+
+  after_each(function()
+    local redmine = require("redmine.init")
+    config.state_dir, redmine.get_client, vim.fn.confirm, vim.notify = orig.state_dir, orig.get_client, orig.confirm, orig.notify
+    vim.cmd("silent! %bwipeout!")
+    vim.fn.delete(tmp, "rf")
+  end)
+
+  local function stage_and_save()
+    issue_ui.open(5)
+    vim.b[vim.api.nvim_get_current_buf()].redmine_pending = { status = { id = 3, name = "Resolved" } }
+    vim.cmd.write()
+  end
+
+  it("sends the draft in the same request when chosen, then deletes it", function()
+    require("redmine.storage.drafts").save(5, "Fixed in abc123.")
+    answer = 2
+    stage_and_save()
+    assert.equals(1, #puts)
+    assert.same({ status_id = 3, notes = "Fixed in abc123." }, puts[1])
+    assert.is_false(require("redmine.storage.drafts").exists(5))
+  end)
+
+  it("sends only the field changes when the note isn't chosen, keeping the draft", function()
+    require("redmine.storage.drafts").save(5, "Not yet.")
+    answer = 1
+    stage_and_save()
+    assert.same({ status_id = 3 }, puts[1])
+    assert.equals("Not yet.", require("redmine.storage.drafts").load(5))
+  end)
+
+  it("keeps the plain Send/Cancel dialog when there is no draft", function()
+    answer = 1
+    stage_and_save()
+    assert.equals("&Send\n&Cancel", buttons)
+    assert.same({ status_id = 3 }, puts[1])
+  end)
+end)

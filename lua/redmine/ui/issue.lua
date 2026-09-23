@@ -254,12 +254,21 @@ local function send_pending(buf, issue_id)
     return
   end
 
-  local choice = vim.fn.confirm(
-    string.format("Send %d change(s) to #%d?\n\n%s", #labels, issue_id, table.concat(labels, "\n")),
-    "&Send\n&Cancel",
-    2
-  )
-  if choice ~= 1 then
+  local note = require("redmine.ui.note")
+  local draft = note.pending_draft(issue_id)
+  local prompt = string.format("Send %d change(s) to #%d?\n\n%s", #labels, issue_id, table.concat(labels, "\n"))
+  local choice
+  if draft then
+    -- Redmine accepts notes alongside field changes, so both land in a
+    -- single journal entry instead of two.
+    choice = vim.fn.confirm(prompt .. "\n\nYou also have a draft note for this issue.", "&Send\nSend with &note\n&Cancel", 3)
+    if choice == 2 then
+      fields.notes = draft
+    end
+  else
+    choice = vim.fn.confirm(prompt, "&Send\n&Cancel", 2)
+  end
+  if choice ~= 1 and not fields.notes then
     return
   end
 
@@ -270,6 +279,9 @@ local function send_pending(buf, issue_id)
         vim.log.levels.ERROR
       )
       return
+    end
+    if fields.notes then
+      note.discard_sent(issue_id)
     end
     vim.notify("Redmine: updated #" .. issue_id, vim.log.levels.INFO)
     vim.b[buf].redmine_pending = {}

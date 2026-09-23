@@ -92,16 +92,35 @@ function M.open_existing_draft(issue_id)
   open_buffer(issue_id)
 end
 
---- Explicitly send the local draft for `issue_id` to Redmine, after
---- confirmation. Never called implicitly by :w.
-function M.send(issue_id)
+--- The draft text for `issue_id`, or nil if there's none (or it's blank).
+--- An open note buffer with unsaved changes is saved first, so what gets
+--- sent is what's on screen.
+function M.pending_draft(issue_id)
   local buf = bufname.find_existing("note", issue_id)
   if buf and vim.bo[buf].modified then
     save_draft_from_buf(buf, issue_id)
   end
-
   local content = drafts.load(issue_id)
   if not content or content:match("^%s*$") then
+    return nil
+  end
+  return content
+end
+
+--- Forget a draft that has been sent: delete it and close its buffer.
+function M.discard_sent(issue_id)
+  drafts.delete(issue_id)
+  local buf = bufname.find_existing("note", issue_id)
+  if buf then
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end
+end
+
+--- Explicitly send the local draft for `issue_id` to Redmine, after
+--- confirmation. Never called implicitly by :w.
+function M.send(issue_id)
+  local content = M.pending_draft(issue_id)
+  if not content then
     vim.notify("Redmine: no draft to send for #" .. issue_id, vim.log.levels.INFO)
     return
   end
@@ -127,11 +146,8 @@ function M.send(issue_id)
       return
     end
 
-    drafts.delete(issue_id)
+    M.discard_sent(issue_id)
     vim.notify("Redmine: note sent to #" .. issue_id, vim.log.levels.INFO)
-    if buf and vim.api.nvim_buf_is_valid(buf) then
-      vim.api.nvim_buf_delete(buf, { force = true })
-    end
     require("redmine.ui.issue").open(issue_id)
   end)
 end
