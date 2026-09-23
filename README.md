@@ -143,7 +143,7 @@ drafts and minimal watch metadata.
 | `:RedmineWatched`                   | Watched issues                               |
 | `:RedmineProject`                   | Browse projects                              |
 | `:RedmineProjectOpen`               | Open issues in a project                     |
-| `:RedmineSearch`                    | Search issues by subject or ID               |
+| `:RedmineSearch`                    | Search issues by subject or ID (`42`, `#42`) |
 | `:RedmineRecent`                    | Recently updated issues                      |
 | `:RedmineAssignedTo`                | Issues assigned to another user               |
 | `:RedmineRefresh`                   | Refresh the current issue                    |

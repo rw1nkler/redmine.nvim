@@ -169,7 +169,7 @@ Commands                                                  *redmine-commands*
 :RedmineProjectOpen      Open issues in a project.
 
                                                              *:RedmineSearch*
-:RedmineSearch           Search issues by subject or ID.
+:RedmineSearch           Search issues by subject or ID (`42` or `#42`).
 
                                                              *:RedmineRecent*
 :RedmineRecent           Recently updated issues.

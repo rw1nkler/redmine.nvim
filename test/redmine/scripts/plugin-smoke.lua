@@ -60,6 +60,14 @@ for _, p in ipairs(projects.ok and projects.projects or {}) do
   check("project row for " .. p.identifier, pcall(format.project_line, p))
 end
 
+if list.ok then
+  local first = list.issues[1]
+  local found = await(require("redmine.ui.picker")._search, client, "#" .. first.id, {})
+  check("search by #id lists that issue first", found.ok and found.issues[1] and found.issues[1].id == first.id, found.error)
+  local elsewhere = await(require("redmine.ui.picker")._search, client, tostring(first.id), { project_id = "redmine-nvim-empty" })
+  check("search scoped to another project doesn't find it", elsewhere.ok and #elsewhere.issues == 0, elsewhere.error)
+end
+
 local users = await(projects_api.assignable_users, client, "redmine-nvim-test")
 check("list assignable users", users.ok, users.error)
 if users.ok then

@@ -272,11 +272,55 @@ end
 
 local SEARCH_DEBOUNCE_MS = 200
 
---- Build a Telescope finder that queries Redmine's subject filter live as
---- the user types in the Telescope prompt, debounced so every keystroke
---- doesn't fire a request. `extra_query` is merged into the issue filter
---- (e.g. { project_id = ... }) to scope the search.
-local function live_subject_finder(extra_query)
+--- Issues whose subject contains `text`, plus -- for "42" or "#42" -- issue
+--- #42 itself, first, since Redmine's issue_id filter only matches exact
+--- ids. `scope` (e.g. { project_id = ... }) applies to both lookups.
+--- callback({ ok, issues, error })
+local function search(client, text, scope, callback)
+  local base = vim.tbl_extend("force", { status_id = "*", sort = "updated_on:desc" }, scope or {})
+  local id = vim.trim(text):match("^#?(%d+)$")
+  local by_subject, by_id
+  local pending = id and 2 or 1
+
+  local function done_one()
+    pending = pending - 1
+    if pending > 0 then
+      return
+    end
+    if not by_subject.ok then
+      callback(by_subject)
+      return
+    end
+    local issues, seen = {}, {}
+    for _, list in ipairs({ by_id and by_id.ok and by_id.issues or {}, by_subject.issues }) do
+      for _, issue in ipairs(list) do
+        if not seen[issue.id] then
+          seen[issue.id] = true
+          table.insert(issues, issue)
+        end
+      end
+    end
+    callback({ ok = true, issues = issues })
+  end
+
+  issues_api.list(client, vim.tbl_extend("force", base, { subject = "~" .. text, limit = 50 }), function(result)
+    by_subject = result
+    done_one()
+  end)
+  if id then
+    issues_api.list(client, vim.tbl_extend("force", base, { issue_id = id }), function(result)
+      by_id = result
+      done_one()
+    end)
+  end
+end
+
+M._search = search
+
+--- A Telescope finder that searches Redmine live as the user types,
+--- debounced so every keystroke doesn't fire a request; results for a
+--- prompt that has since changed are dropped.
+local function live_subject_finder(scope)
   local generation = 0
   local timer = nil
 
@@ -310,73 +354,20 @@ local function live_subject_finder(extra_query)
           process_complete()
           return
         end
-
-        -- Two parallel lookups merged together: subject substring match
-        -- (as before), plus -- when the query is all digits -- an exact
-        -- issue-number fetch, since Redmine's issue_id filter only
-        -- supports exact ids, not "id contains N". Deduped by id in case
-        -- both happen to find the same issue.
-        local seen_ids = {}
-        local pending = 0
-
-        local function emit(issue)
-          if not seen_ids[issue.id] then
-            seen_ids[issue.id] = true
-            process_result(issue)
-          end
-        end
-
-        local function done_one()
-          pending = pending - 1
-          if pending <= 0 then
-            process_complete()
-          end
-        end
-
-        pending = pending + 1
-        local query = vim.tbl_extend(
-          "force",
-          { subject = "~" .. prompt, status_id = "*", limit = 50, sort = "updated_on:desc" },
-          extra_query or {}
-        )
-        issues_api.list(client, query, function(result)
-          if this_generation ~= generation then
-            done_one()
-            return
-          end
-          vim.schedule(function()
-            if result.ok then
-              for _, issue in ipairs(result.issues) do
-                emit(issue)
-              end
+        search(client, prompt, scope, vim.schedule_wrap(function(result)
+          if this_generation == generation and result.ok then
+            for _, issue in ipairs(result.issues) do
+              process_result(issue)
             end
-            done_one()
-          end)
-        end)
-
-        if prompt:match("^%d+$") then
-          pending = pending + 1
-          issues_api.get(client, tonumber(prompt), {}, function(result)
-            if this_generation ~= generation then
-              done_one()
-              return
-            end
-            vim.schedule(function()
-              if result.ok then
-                local issue = result.issue
-                local project_id = extra_query and extra_query.project_id
-                if not project_id or (issue.project and issue.project.id == project_id) then
-                  emit(issue)
-                end
-              end
-              done_one()
-            end)
-          end)
-        end
+          end
+          process_complete()
+        end))
       end)
     )
   end
 end
+
+M._live_subject_finder = live_subject_finder
 
 --- Live issue search, Telescope-only: the query is typed directly into the
 --- Telescope prompt and results update as Redmine is queried (like
@@ -396,12 +387,7 @@ function M.live_search_issues(opts)
         vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
         return
       end
-      local filter = vim.tbl_extend(
-        "force",
-        { subject = "~" .. query, status_id = "*", limit = 100, sort = "updated_on:desc" },
-        opts.project_id and { project_id = opts.project_id } or {}
-      )
-      issues_api.list(client, filter, function(result)
+      search(client, query, opts.project_id and { project_id = opts.project_id } or nil, function(result)
         if not result.ok then
           vim.notify("Redmine: search failed", vim.log.levels.ERROR)
           return
