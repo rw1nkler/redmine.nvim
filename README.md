@@ -20,6 +20,15 @@ Run `:checkhealth redmine` to diagnose setup and connectivity issues.
 
 ## Installation
 
+### vim.pack
+
+Built into Neovim 0.12+ (`:help vim.pack`):
+
+```lua
+vim.pack.add({ "https://github.com/rw1nkler/redmine.nvim" })
+require("redmine").setup({})
+```
+
 ### lazy.nvim
 
 ```lua
@@ -51,15 +60,6 @@ git clone --depth 1 https://github.com/rw1nkler/redmine.nvim \
 Then:
 
 ```lua
-require("redmine").setup({})
-```
-
-### vim.pack
-
-Built into Neovim 0.12+ (`:help vim.pack`):
-
-```lua
-vim.pack.add({ "https://github.com/rw1nkler/redmine.nvim" })
 require("redmine").setup({})
 ```
 

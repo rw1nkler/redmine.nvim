@@ -35,6 +35,10 @@ Requirements                                          *redmine-requirements*
 ==============================================================================
 Installation                                          *redmine-installation*
 
+vim.pack -- built into Neovim 0.12+ (|vim.pack|): >lua
+    vim.pack.add({ "https://github.com/rw1nkler/redmine.nvim" })
+    require("redmine").setup({})
+<
 lazy.nvim (https://github.com/folke/lazy.nvim): >lua
     {
       "rw1nkler/redmine.nvim",
@@ -55,10 +59,6 @@ Native packages -- no plugin manager needed, Neovim's built-in
       ~/.local/share/nvim/site/pack/plugins/start/redmine.nvim
 <
 Then: >lua
-    require("redmine").setup({})
-<
-vim.pack -- built into Neovim 0.12+ (|vim.pack|): >lua
-    vim.pack.add({ "https://github.com/rw1nkler/redmine.nvim" })
     require("redmine").setup({})
 <
 
