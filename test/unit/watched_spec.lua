@@ -75,6 +75,20 @@ describe("redmine.ui.watched.check_silently", function()
     assert.same({}, notified)
   end)
 
+  it("reports each update once, not on every timer tick, and again on a newer update", function()
+    watches.watch(9, "2026-01-01T00:00:00Z")
+    server_issues = { { id = 9, subject = "x", updated_on = "2026-01-05T00:00:00Z" } }
+    for _ = 1, 3 do
+      watched.check_silently()
+    end
+    assert.equals(1, #notified)
+    assert.equals(1, #desktop)
+
+    server_issues[1].updated_on = "2026-01-06T00:00:00Z"
+    watched.check_silently()
+    assert.equals(2, #notified)
+  end)
+
   it("stops reporting an issue once it is marked seen", function()
     watches.watch(1, "2026-01-01T00:00:00Z")
     server_issues = { { id = 1, subject = "x", updated_on = "2026-01-05T00:00:00Z" } }

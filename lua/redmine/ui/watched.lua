@@ -104,6 +104,10 @@ function M.open(opts)
   end)
 end
 
+-- issue id -> the updated_on value already reported, so each update is
+-- notified once per session, not on every timer tick until it's opened.
+local notified = {}
+
 --- Background check used by the refresh timer: no UI, just a notification
 --- if any watched issue newly became "updated".
 function M.check_silently()
@@ -114,7 +118,8 @@ function M.check_silently()
     local updated = 0
     local subjects = {}
     for _, issue in ipairs(result.issues) do
-      if issue.__updated then
+      if issue.__updated and notified[issue.id] ~= issue.updated_on then
+        notified[issue.id] = issue.updated_on
         updated = updated + 1
         table.insert(subjects, string.format("#%d %s", issue.id, issue.subject or ""))
       end
