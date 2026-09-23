@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
 PLENARY_DIR="$(find "$HOME/.local/share/nvim/site/pack" -maxdepth 3 -type d -name plenary.nvim | head -n1)"
 
 nvim --headless --noplugin -u NONE \
