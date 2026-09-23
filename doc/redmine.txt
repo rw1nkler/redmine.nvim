@@ -9,6 +9,7 @@ Installation ..................................... |redmine-installation|
 Configuration .................................... |redmine-configuration|
 Commands .............................................. |redmine-commands|
 Keymaps ................................................ |redmine-keymaps|
+Typical workflows .................................... |redmine-workflows|
 Global keybindings ............................ |redmine-global-keybindings|
 Debugging connectivity ........................ |redmine-debugging|
 Health check ......................................... |redmine-health|
@@ -329,6 +330,61 @@ gets a "waiting" window to show anything on its own. `?` asks for it
 explicitly instead. Requires which-key.nvim to be installed and
 `require("which-key").setup({})` called somewhere in your config --
 otherwise `?` just prints a notice instead of erroring.
+
+==============================================================================
+Typical workflows                                        *redmine-workflows*
+
+A few common tasks end-to-end, tying |redmine-commands| and
+|redmine-keymaps| together.
+
+Browse your issues and add a comment: >
+    1. :Redmine (or :RedmineMyIssues directly) -> pick "My open issues".
+    2. <CR> on an issue opens the issue buffer: subject, status,
+       priority, description, and journal.
+    3. Press `n` to open a new note (draft) buffer for that issue.
+    4. Write the note, then :w (or <C-s>) -- this only saves the draft
+       locally; nothing is sent yet.
+    5. Press `S` (from either the draft buffer or the issue buffer) to
+       actually send it, with a confirmation prompt. Restart Neovim
+       before sending and the draft is still there (:RedmineDraft, or
+       the [draft] marker in pickers and the issue buffer).
+<
+Stage several field changes and send them together: >
+    1. Open an issue (:Redmine, or :RedmineFromBranch if the issue
+       number is in your current git branch name).
+    2. Press `s` to stage a new status, `p` for progress, `a` to
+       reassign, `t` for tracker, `c` for category, and/or `D` to edit
+       the description -- any combination, in any order. Each one only
+       updates what's shown in the buffer (marked with the
+       RedminePending highlight, plus a "N pending changes" line near
+       the top); nothing touches the network yet.
+    3. :w / <C-s> / `W` -- sends everything staged as a single request,
+       with a confirmation listing exactly what will change.
+    4. Changed your mind before saving? `U` discards every staged
+       change without sending anything.
+<
+Create a new issue: >
+    1. :RedmineNewIssue (or :Redmine -> "New issue...").
+    2. Pick a project, then a tracker, type a subject, pick a priority,
+       and pick an assignee (or leave it unassigned).
+    3. A compose buffer opens for the description (optional --
+       #-prefixed lines are instructions and are stripped before
+       sending).
+    4. :w -- prompts for confirmation, creates the issue, and opens it.
+<
+Watch an issue and get notified when it changes: >
+    1. From an issue buffer, press `w` (or run :RedmineWatch) to start
+       watching it.
+    2. :RedmineWatched any time shows your watched issues; any that
+       changed since you last saw them get the updated indicator.
+    3. The background timer (refresh_interval, default 300s) checks
+       watched issues automatically and shows a vim.notify when one
+       updates -- add an OS-level desktop notification too with
+       desktop_notifications = true.
+    4. Opening the issue marks it seen again, which clears the
+       indicator.
+<
+See |redmine-debugging| if issues aren't loading at all.
 
 ==============================================================================
 Global keybindings                                *redmine-global-keybindings*
