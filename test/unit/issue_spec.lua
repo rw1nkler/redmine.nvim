@@ -21,6 +21,57 @@ local function find_line(lines, pattern)
   end
 end
 
+-- Stubs the client so issue.open() renders `issue` without a network call.
+local function stub_client(issue)
+  local redmine = require("redmine.init")
+  local orig = redmine.get_client
+  redmine.get_client = function()
+    return {
+      request = function(_, _, cb)
+        cb({ ok = true, status = 200, body = { issue = vim.deepcopy(issue) } })
+      end,
+    }
+  end
+  return function()
+    redmine.get_client = orig
+  end
+end
+
+describe("redmine.ui.issue.open", function()
+  local tmp, orig_state_dir, restore
+
+  before_each(function()
+    tmp = vim.fn.tempname()
+    orig_state_dir = config.state_dir
+    config.state_dir = function()
+      return tmp
+    end
+    restore = stub_client({ id = 5, subject = "S", status = { name = "New" }, journals = {} })
+  end)
+
+  after_each(function()
+    restore()
+    config.state_dir = orig_state_dir
+    vim.cmd("silent! %bwipeout!")
+    vim.fn.delete(tmp, "rf")
+  end)
+
+  it("sets folds/wrap only for the issue buffer, not the user's other windows", function()
+    vim.o.foldmethod, vim.o.wrap, vim.o.linebreak = "indent", false, false
+    issue_ui.open(5)
+    assert.equals("manual", vim.wo.foldmethod)
+    assert.is_true(vim.wo.wrap)
+
+    vim.cmd("enew")
+    assert.equals("indent", vim.wo.foldmethod)
+    assert.is_false(vim.wo.wrap)
+    assert.is_false(vim.wo.linebreak)
+    vim.cmd("vnew")
+    assert.equals("indent", vim.wo.foldmethod)
+    assert.is_false(vim.wo.wrap)
+  end)
+end)
+
 describe("redmine.ui.issue", function()
   describe("pending_to_fields", function()
     it("produces nothing when nothing is staged", function()

@@ -157,8 +157,8 @@ end
 --- line numbers shift on every re-render, so this always clears old folds
 --- before recreating them from the current ranges.
 local function apply_folds(journal_ranges)
-  vim.wo.foldmethod = "manual"
-  vim.wo.foldtext = "v:lua.require('redmine.ui.issue')._foldtext()"
+  vim.wo[0][0].foldmethod = "manual"
+  vim.wo[0][0].foldtext = "v:lua.require('redmine.ui.issue')._foldtext()"
   pcall(vim.cmd, "normal! zE")
   for _, r in ipairs(journal_ranges) do
     vim.cmd(string.format("%d,%dfold", r.start_line + 1, r.end_line + 1))
@@ -484,9 +484,9 @@ function M.open(issue_id)
     vim.api.nvim_set_current_buf(buf)
 
     -- Long descriptions/notes shouldn't require horizontal scrolling.
-    vim.wo.wrap = true
-    vim.wo.linebreak = true
-    vim.wo.breakindent = true
+    vim.wo[0][0].wrap = true
+    vim.wo[0][0].linebreak = true
+    vim.wo[0][0].breakindent = true
 
     apply_folds(journal_ranges)
 
