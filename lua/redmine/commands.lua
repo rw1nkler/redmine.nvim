@@ -400,17 +400,18 @@ end
 
 --- Extract an issue number from the current git branch name (e.g.
 --- "1234-fix-thing", "feature/1234-foo", "bugfix/GH-1234") and open it.
---- Looks for a run of digits immediately preceded by "#", "-", "_", or
---- "/", ignoring date-shaped tokens (YYYY-MM[-DD], e.g. the "2026" in
---- "release/2026-09") so those aren't mistaken for an issue number;
---- falls back to the first run of digits found anywhere.
+--- The number must be a whole token: a run of digits bounded on both
+--- sides by the start/end of the name or one of "/", "#", "-", "_".
+--- Digits glued to letters ("python3", "oauth2", "v1") are never used,
+--- and date-shaped tokens (YYYY-MM[-DD], e.g. "release/2026-09") are
+--- ignored. A standalone digit token that isn't an issue ("utf-8") is
+--- indistinguishable from one that is ("GH-8") and will still match.
 -- Exposed as M._issue_id_from_branch purely so unit tests can exercise the
 -- parsing logic without needing a real git repo.
 local function issue_id_from_branch(branch)
-  -- Blank out date-shaped tokens (YYYY-MM or YYYY-MM-DD) first, so a
-  -- branch like "release/2026-09" doesn't match "2026".
   local clean = branch:gsub("%f[%d]%d%d%d%d%-%d%d%-?%d*%f[%D]", "")
-  return clean:match("[#%-_/](%d+)") or clean:match("(%d+)")
+  -- Padding with "/" lets the start/end of the name act as boundaries.
+  return ("/" .. clean .. "/"):match("[/#%-_](%d+)[/#%-_]")
 end
 M._issue_id_from_branch = issue_id_from_branch
 

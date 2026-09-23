@@ -27,7 +27,19 @@ describe("redmine.commands issue id from branch", function()
     assert.is_nil(f("no-numbers-here"))
   end)
 
-  it("falls back to any digit run when not preceded by a delimiter", function()
-    assert.equals("1", f("v1"))
+  it("finds a bare number, or one after '#' or '_'", function()
+    assert.equals("1234", f("1234"))
+    assert.equals("1234", f("feature/#1234-foo"))
+    assert.equals("77", f("issue_77"))
+  end)
+
+  it("still finds the number after a date-shaped token", function()
+    assert.equals("123", f("release/2026-09-01-hotfix-123"))
+  end)
+
+  it("ignores digits glued to letters instead of opening a bogus issue", function()
+    for _, branch in ipairs({ "v1", "upgrade-python3", "feature/oauth2-login", "fix/utf8-encoding", "bump-nvim-v0.12", "feature/add-2fa" }) do
+      assert.is_nil(f(branch), branch)
+    end
   end)
 end)
