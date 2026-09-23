@@ -111,7 +111,7 @@ function Client:request(opts, callback)
     config = config .. "data-binary = " .. curl_config_value(vim.json.encode(opts.body)) .. "\n"
   end
 
-  vim.system(args, { text = true, stdin = config }, function(obj)
+  local started, spawn_err = pcall(vim.system, args, { text = true, stdin = config }, function(obj)
     vim.schedule(function()
       if obj.code ~= 0 then
         finish({
@@ -162,6 +162,12 @@ function Client:request(opts, callback)
       end
     end)
   end)
+  if not started then
+    -- e.g. curl isn't installed.
+    vim.schedule(function()
+      finish({ ok = false, error = "curl_failed", detail = tostring(spawn_err) })
+    end)
+  end
 end
 
 --- Fetch every page of a list endpoint, following Redmine's

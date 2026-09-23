@@ -108,6 +108,26 @@ describe("redmine.api.client", function()
       assert.equals("Failed to connect", r.detail)
     end)
 
+    it("reports curl failing to start (e.g. not installed) instead of raising", function()
+      local orig = vim.system
+      vim.system = function()
+        error("ENOENT: no such file or directory (cmd): 'curl'")
+      end
+      local result
+      local ok = pcall(function()
+        Client.new(CFG):request({ path = "/x" }, function(r)
+          result = r
+        end)
+      end)
+      vim.wait(1000, function()
+        return result ~= nil
+      end)
+      vim.system = orig
+      assert.is_true(ok)
+      assert.equals("curl_failed", result.error)
+      assert.truthy(result.detail:match("ENOENT"))
+    end)
+
     it("reports a non-JSON 2xx body as malformed_json", function()
       local r = request({ path = "/x" }, curl_ok("<html>login</html>", 200))
       assert.is_false(r.ok)
