@@ -77,11 +77,12 @@ local function render(issue, pending)
   local status = pending.status or issue.status
   field("Status:", status and status.name or "", pending.status and "RedminePending" or format.status_highlight(status))
 
-  local priority_icon = format.priority_icon(issue.priority)
+  local priority = pending.priority or issue.priority
+  local priority_icon = format.priority_icon(priority)
   field(
     "Priority:",
-    issue.priority and issue.priority.name or "",
-    format.priority_highlight(issue.priority),
+    priority and priority.name or "",
+    pending.priority and "RedminePending" or format.priority_highlight(priority),
     priority_icon and (priority_icon .. " ") or nil
   )
 
@@ -212,6 +213,10 @@ local function pending_to_fields(pending)
   if pending.tracker then
     fields.tracker_id = pending.tracker.id
     table.insert(labels, "Tracker: " .. pending.tracker.name)
+  end
+  if pending.priority then
+    fields.priority_id = pending.priority.id
+    table.insert(labels, "Priority: " .. pending.priority.name)
   end
   if pending.category ~= nil then
     -- A Lua table field set to nil is simply absent from the encoded
@@ -355,6 +360,12 @@ local function set_keymaps(buf, issue_id)
       stage_change(buf, "progress", progress)
     end)
   end, "Redmine: change progress (staged)")
+
+  map("P", function()
+    require("redmine.ui.status").pick_priority(issue_id, function(priority)
+      stage_change(buf, "priority", priority)
+    end)
+  end, "Redmine: change priority (staged)")
 
   map("a", function()
     require("redmine.ui.status").pick_assignee(issue_id, function(assignee)

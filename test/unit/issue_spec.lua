@@ -83,6 +83,12 @@ describe("redmine.ui.issue.open", function()
     assert.truthy(vim.tbl_contains(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "1 pending change -- W to send, U to discard"))
   end)
 
+  it("maps P to stage a priority change", function()
+    issue_ui.open(5)
+    local map = vim.fn.maparg("P", "n", false, true)
+    assert.equals("Redmine: change priority (staged)", map.desc)
+  end)
+
   it("clears staged changes once they're sent", function()
     issue_ui.open(5)
     local buf = vim.api.nvim_get_current_buf()
@@ -137,6 +143,12 @@ describe("redmine.ui.issue", function()
       assert.equals("", fields.category_id)
       assert.equals("", fields.assigned_to_id)
       assert.truthy(vim.json.encode(fields):find('"category_id":""', 1, true))
+    end)
+
+    it("maps a staged priority to priority_id", function()
+      local fields, labels = pending_to_fields({ priority = { id = 4, name = "Urgent" } })
+      assert.same({ priority_id = 4 }, fields)
+      assert.same({ "Priority: Urgent" }, labels)
     end)
 
     it("keeps falsy-looking but valid values: 0% progress, empty description", function()
@@ -214,6 +226,23 @@ describe("redmine.ui.issue", function()
         if h.line == status_line and h.hl_group == "RedminePending" then
           pending_hl = true
         end
+      end
+      assert.is_true(pending_hl)
+    end)
+
+    it("shows a staged priority, highlighted as pending", function()
+      local lines, _, highlights = render(base, { priority = { id = 4, name = "Urgent" } })
+      local line = find_line(lines, "^Priority:")
+      assert.truthy(line:find("Urgent", 1, true))
+      local row
+      for i, l in ipairs(lines) do
+        if l == line then
+          row = i - 1
+        end
+      end
+      local pending_hl = false
+      for _, h in ipairs(highlights) do
+        pending_hl = pending_hl or (h.line == row and h.hl_group == "RedminePending")
       end
       assert.is_true(pending_hl)
     end)

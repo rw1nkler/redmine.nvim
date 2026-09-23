@@ -58,3 +58,28 @@ describe("redmine.ui.status.pick_status", function()
     assert.same({}, offered)
   end)
 end)
+
+describe("redmine.ui.status.pick_priority", function()
+  it("offers the instance's priorities", function()
+    local orig = { get_client = redmine.get_client, pick = picker.pick }
+    local path, offered
+    redmine.get_client = function()
+      return {
+        request = function(_, opts, cb)
+          path = opts.path
+          cb({ ok = true, status = 200, body = { issue_priorities = { { id = 1, name = "Low" }, { id = 4, name = "Urgent" } } } })
+        end,
+      }
+    end
+    picker.pick = function(items)
+      offered = vim.tbl_map(function(p)
+        return p.name
+      end, items)
+    end
+    status.pick_priority(5, function() end)
+    redmine.get_client, picker.pick = orig.get_client, orig.pick
+
+    assert.equals("/enumerations/issue_priorities.json", path)
+    assert.same({ "Low", "Urgent" }, offered)
+  end)
+end)

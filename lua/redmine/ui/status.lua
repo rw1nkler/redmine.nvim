@@ -85,6 +85,28 @@ function M.pick_status(issue_id, on_select)
   end)
 end
 
+--- on_select(priority) -- priority = { id, name }
+function M.pick_priority(issue_id, on_select)
+  local client, err = redmine.get_client()
+  if not client then
+    vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
+    return
+  end
+  issues_api.priorities(client, function(result)
+    if not result.ok then
+      vim.notify("Redmine: failed to fetch priorities", vim.log.levels.ERROR)
+      return
+    end
+    picker.pick(result.priorities, {
+      prompt = "New priority for #" .. issue_id,
+      format_item = function(p)
+        return p.name
+      end,
+      on_select = on_select,
+    })
+  end)
+end
+
 --- on_select(progress) -- a number 0-100
 function M.pick_progress(issue_id, on_select)
   vim.ui.input({ prompt = "New progress (0-100) for #" .. issue_id .. ": " }, function(input)

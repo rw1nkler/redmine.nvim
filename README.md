@@ -197,6 +197,7 @@ Opens when you select an issue from a picker, or via `:RedmineRefresh` /
 | `o`         | Open in browser          |
 | `s`         | Stage status change      |
 | `p`         | Stage progress change    |
+| `P`         | Stage priority change    |
 | `a`         | Stage assignee change    |
 | `t`         | Stage tracker change     |
 | `c`         | Stage category change    |
@@ -205,7 +206,7 @@ Opens when you select an issue from a picker, or via `:RedmineRefresh` /
 | `U`         | Discard staged changes   |
 | `q`         | Close                    |
 
-Changes made with `s`, `p`, `a`, `t`, `c`, and `D` are staged locally.
+Changes made with `s`, `p`, `P`, `a`, `t`, `c`, and `D` are staged locally.
 They are sent to Redmine together when you save with `:w`, `<C-s>`, or `W`.
 Refreshing keeps them; `U` discards them.
 
