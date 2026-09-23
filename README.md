@@ -95,6 +95,10 @@ require("redmine").setup({
 `:help redmine-configuration` for the full option list, including issue/
 project picker columns and highlight groups.
 
+Status/priority colors only render in the Telescope picker (`vim.ui.select`
+shows plain text). Override highlight groups like `RedmineStatusOpen` /
+`RedminePriorityHigh` directly to customize them.
+
 For credentials as something other than a literal value (a password
 manager, the OS keychain, ...), see Credentials below.
 
@@ -154,6 +158,11 @@ drafts and minimal watch metadata.
 
 Issue lists are sorted by most recently updated by default.
 Use `s` in Telescope to sort them differently.
+
+`:RedmineAssignedTo` samples the 100 most-recently-updated issues to build
+its assignee list (Redmine's `/users.json` needs admin rights, so there's
+no direct lookup) -- someone whose only issues are older won't appear as a
+candidate.
 
 ## Keymaps
 

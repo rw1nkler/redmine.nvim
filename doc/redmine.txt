@@ -119,17 +119,9 @@ Or configure directly in Lua: >lua
 For credentials as something other than a literal value (a password
 manager, the OS keychain, ...), see |redmine-credentials|.
 
-Status colors and priority icons/colors only render in the Telescope
-picker (colored spans require Telescope's entry highlighting; the
-`vim.ui.select` fallback shows plain text). Customize colors by
-overriding the highlight groups directly, e.g. in your colorscheme
-setup: >lua
-    vim.api.nvim_set_hl(0, "RedminePriorityHigh", { fg = "#ff8800", bold = true })
-    vim.api.nvim_set_hl(0, "RedmineStatusOpen", { fg = "#5fafff" })
-<
-The issue buffer is highlighted too, reusing the same status/priority
-groups as the picker (`RedmineIssueTitle`, `RedmineFieldLabel`,
-`RedmineSectionHeader`, `RedmineJournalDate`, `RedmineJournalAuthor`, ...).
+Status/priority colors only render in the Telescope picker (`vim.ui.select`
+shows plain text). Override highlight groups like `RedmineStatusOpen` /
+`RedminePriorityHigh` directly to customize them.
 
 ==============================================================================
 Credentials                                            *redmine-credentials*
@@ -219,6 +211,11 @@ Commands                                                  *redmine-commands*
 
 Issue lists are sorted by most recently updated by default. Use `s` in
 Telescope to sort them differently.
+
+|:RedmineAssignedTo| samples the 100 most-recently-updated issues to build
+its assignee list (Redmine's `/users.json` needs admin rights, so there's
+no direct lookup) -- someone whose only issues are older won't appear as a
+candidate.
 
 ==============================================================================
 Keymaps                                                    *redmine-keymaps*
