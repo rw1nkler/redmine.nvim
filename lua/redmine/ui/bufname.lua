@@ -20,6 +20,20 @@ function M.issue_title(issue_id, subject)
   return title
 end
 
+--- Rename `buf`, wiping the unlisted buffer Neovim leaves behind under
+--- the old name. Keeps the old name if the new one is taken.
+function M.rename(buf, name)
+  local old = vim.api.nvim_buf_get_name(buf)
+  if old == name or not pcall(vim.api.nvim_buf_set_name, buf, name) then
+    return
+  end
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do
+    if b ~= buf and old ~= "" and vim.api.nvim_buf_get_name(b) == old and not vim.bo[b].buflisted then
+      vim.api.nvim_buf_delete(b, { force = true })
+    end
+  end
+end
+
 --- Find an already-open buffer tagged vim.b[buf].redmine_kind == kind and
 --- vim.b[buf].redmine_issue_id == issue_id (compared as strings, since
 --- buffer-local vars round-trip through Vimscript). Buffers are looked up

@@ -478,7 +478,7 @@ function M.open(issue_id)
     end
     -- Renamed on every open/refresh in case the subject changed since the
     -- buffer was first created.
-    pcall(vim.api.nvim_buf_set_name, buf, buf_name(issue_id, issue.subject))
+    bufname.rename(buf, buf_name(issue_id, issue.subject))
 
     vim.b[buf].redmine_kind = "issue"
     vim.b[buf].redmine_issue_id = issue_id

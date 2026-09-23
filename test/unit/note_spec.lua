@@ -36,6 +36,21 @@ describe("redmine.ui.note draft buffer", function()
     vim.fn.delete(tmp, "rf")
   end)
 
+  it("names the buffer after the issue's subject without leaving a stray buffer", function()
+    redmine.get_client = function()
+      return {
+        request = function(_, _, cb)
+          cb({ ok = true, status = 200, body = { issue = { id = 42, subject = "Login fails" } } })
+        end,
+      }
+    end
+    local before = #vim.api.nvim_list_bufs()
+    note.open(42)
+
+    assert.truthy(vim.api.nvim_buf_get_name(0):match("Login fails"))
+    assert.equals(before + 1, #vim.api.nvim_list_bufs())
+  end)
+
   it("saves '#' lines the user wrote (Markdown headings, Textile lists), across re-saves", function()
     local content = { "# Root cause", "Token TTL was 0.", "", "# log in", "# press S" }
     local expected = table.concat(content, "\n")

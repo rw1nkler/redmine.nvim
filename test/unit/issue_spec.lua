@@ -56,6 +56,17 @@ describe("redmine.ui.issue.open", function()
     vim.fn.delete(tmp, "rf")
   end)
 
+  it("leaves no stray buffer behind when the subject changed on refresh", function()
+    issue_ui.open(5)
+    restore()
+    restore = stub_client({ id = 5, subject = "Renamed", status = { name = "New" }, journals = {} })
+    local before = #vim.api.nvim_list_bufs()
+    issue_ui.open(5)
+
+    assert.equals(before, #vim.api.nvim_list_bufs())
+    assert.truthy(vim.api.nvim_buf_get_name(0):match("Renamed"))
+  end)
+
   it("sets folds/wrap only for the issue buffer, not the user's other windows", function()
     vim.o.foldmethod, vim.o.wrap, vim.o.linebreak = "indent", false, false
     issue_ui.open(5)

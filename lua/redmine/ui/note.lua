@@ -53,7 +53,7 @@ local function open_buffer(issue_id)
   if client then
     issues_api.get(client, issue_id, {}, function(result)
       if result.ok and vim.api.nvim_buf_is_valid(buf) then
-        pcall(vim.api.nvim_buf_set_name, buf, buf_name(issue_id, result.issue.subject))
+        bufname.rename(buf, buf_name(issue_id, result.issue.subject))
       end
     end)
   end
