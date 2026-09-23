@@ -37,16 +37,16 @@ local function open_compose(project, tracker, subject, priority, assignee)
     "# Priority: " .. priority.name,
     "# Assignee: " .. (assignee and assignee.name or "(unassigned)"),
     "#",
-    "# Write the description below (optional). Lines beginning with # are",
-    "# ignored. Save (:w) to create the issue, with confirmation.",
-    "",
+    "# Write the description below the line (optional); everything above it",
+    "# is ignored. Save (:w) to create the issue, with confirmation.",
+    compose.SCISSORS,
     "",
   })
   vim.bo[buf].modified = false
 
   local function send()
     local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-    local description = compose.strip_comments(lines)
+    local description = compose.strip_template(lines)
 
     local choice = vim.fn.confirm('Create "' .. subject .. '" in ' .. project.name .. "?", "&Create\n&Cancel", 2)
     if choice ~= 1 then

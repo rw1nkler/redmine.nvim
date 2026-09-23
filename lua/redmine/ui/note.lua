@@ -19,17 +19,15 @@ end
 local function template(issue_id)
   return {
     "# New Redmine note for #" .. issue_id,
-    "#",
-    "# Write your note below.",
-    "# Lines beginning with # are ignored.",
-    "",
+    "# Write your note below the line; everything above it is ignored.",
+    compose.SCISSORS,
     "",
   }
 end
 
 local function save_draft_from_buf(buf, issue_id)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  local content = compose.strip_comments(lines)
+  local content = compose.strip_template(lines)
   drafts.save(issue_id, content)
   vim.bo[buf].modified = false
   vim.notify("Redmine: draft saved locally for #" .. issue_id, vim.log.levels.INFO)

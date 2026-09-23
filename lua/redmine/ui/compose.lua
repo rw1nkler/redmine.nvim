@@ -4,22 +4,28 @@
 
 local M = {}
 
---- Strip Redmine's "# ..." instruction lines and surrounding blank lines,
---- joining what's left with "\n" ready to send as-is.
-function M.strip_comments(lines)
-  local body = {}
-  for _, l in ipairs(lines) do
-    if not l:match("^#") then
-      table.insert(body, l)
+-- Instruction lines go above this marker (git's "scissors" convention).
+-- A "#" prefix alone can't mark them: in real content it's a Markdown
+-- heading or a Textile numbered list item.
+M.SCISSORS = "# ------------------------ >8 ------------------------"
+
+--- Drop everything up to and including the SCISSORS line (if present),
+--- keep the rest verbatim, trim surrounding blank lines, join with "\n".
+function M.strip_template(lines)
+  local first, last = 1, #lines
+  for i, l in ipairs(lines) do
+    if l == M.SCISSORS then
+      first = i + 1
+      break
     end
   end
-  while body[1] == "" do
-    table.remove(body, 1)
+  while first <= last and lines[first] == "" do
+    first = first + 1
   end
-  while body[#body] == "" do
-    table.remove(body)
+  while last >= first and lines[last] == "" do
+    last = last - 1
   end
-  return table.concat(body, "\n")
+  return table.concat(lines, "\n", first, last)
 end
 
 --- Wire up the keymaps every compose buffer shares: <C-s> triggers the

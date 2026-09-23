@@ -3,6 +3,57 @@ local redmine = require("redmine.init")
 local issue_ui = require("redmine.ui.issue")
 local note = require("redmine.ui.note")
 local drafts = require("redmine.storage.drafts")
+local compose = require("redmine.ui.compose")
+
+describe("redmine.ui.note draft buffer", function()
+  local tmp, orig
+
+  local function wipe_note_buffers()
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.b[b].redmine_kind == "note" then
+        vim.api.nvim_buf_delete(b, { force = true })
+      end
+    end
+  end
+
+  before_each(function()
+    tmp = vim.fn.tempname()
+    orig = { state_dir = config.state_dir, get_client = redmine.get_client, notify = vim.notify }
+    config.state_dir = function()
+      return tmp
+    end
+    redmine.get_client = function()
+      return nil
+    end
+    vim.notify = function() end
+  end)
+
+  after_each(function()
+    wipe_note_buffers()
+    config.state_dir = orig.state_dir
+    redmine.get_client = orig.get_client
+    vim.notify = orig.notify
+    vim.fn.delete(tmp, "rf")
+  end)
+
+  it("saves '#' lines the user wrote (Markdown headings, Textile lists), across re-saves", function()
+    local content = { "# Root cause", "Token TTL was 0.", "", "# log in", "# press S" }
+    local expected = table.concat(content, "\n")
+
+    note.open(42)
+    local template = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    assert.truthy(vim.tbl_contains(template, compose.SCISSORS))
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, vim.list_extend(template, content))
+    vim.cmd.write()
+    assert.equals(expected, drafts.load(42))
+
+    wipe_note_buffers()
+    note.open_existing_draft(42)
+    assert.same(content, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    vim.cmd.write()
+    assert.equals(expected, drafts.load(42))
+  end)
+end)
 
 describe("redmine.ui.note.send", function()
   local tmp, orig, requests, response, confirm_answer, confirm_calls, opened
