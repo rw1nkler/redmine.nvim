@@ -3,6 +3,29 @@ local drafts = require("redmine.storage.drafts")
 
 local M = {}
 
+-- Truncate/pad by display width, not bytes: byte-based :sub() cuts
+-- multi-byte characters in half, and "%-Ns" padding misaligns columns
+-- for any non-ASCII text.
+local function truncate(s, width)
+  if vim.fn.strdisplaywidth(s) <= width then
+    return s
+  end
+  local out, used = {}, 0
+  for _, ch in ipairs(vim.fn.split(s, "\\zs")) do
+    local w = vim.fn.strdisplaywidth(ch)
+    if used + w > width then
+      break
+    end
+    used = used + w
+    out[#out + 1] = ch
+  end
+  return table.concat(out)
+end
+
+local function pad(s, width)
+  return s .. string.rep(" ", width - vim.fn.strdisplaywidth(s))
+end
+
 local function has_emoji_support()
   return vim.o.encoding == "utf-8" and vim.g.redmine_terminal_no_emoji ~= true
 end
@@ -100,7 +123,7 @@ M.COLUMNS = {
   id = { width = 7, get = function(issue) return "#" .. tostring(issue.id) end },
   -- subject is handled specially in issue_entry() below: it gets a
   -- priority icon prefix instead of a plain get().
-  subject = { width = 50, get = function(issue) return (issue.subject or ""):sub(1, 50) end },
+  subject = { width = 50, get = function(issue) return truncate(issue.subject or "", 50) end },
   status = {
     width = 14,
     get = named("status"),
@@ -184,14 +207,14 @@ function M.issue_entry(issue, opts)
             table.insert(highlights, { { icon_start, offset }, hl_group })
           end
         end
-        local pad = PRIORITY_ICON_SLOT_WIDTH - vim.fn.strdisplaywidth(icon_text)
-        if pad > 0 then
-          append(string.rep(" ", pad))
+        local slot_pad = PRIORITY_ICON_SLOT_WIDTH - vim.fn.strdisplaywidth(icon_text)
+        if slot_pad > 0 then
+          append(string.rep(" ", slot_pad))
         end
       end
 
       local text = col.get(issue) or ""
-      local padded = string.format("%-" .. col.width .. "s", text)
+      local padded = pad(text, col.width)
       if col.highlight then
         local hl_group = col.highlight(issue)
         if hl_group then
@@ -349,8 +372,8 @@ end
 --- in config.project_columns.
 M.PROJECT_COLUMNS = {
   id = { width = 7, get = function(p) return "#" .. tostring(p.id) end },
-  name = { width = 30, get = function(p) return (p.name or ""):sub(1, 30) end },
-  identifier = { width = 22, get = function(p) return (p.identifier or ""):sub(1, 22) end },
+  name = { width = 30, get = function(p) return truncate(p.name or "", 30) end },
+  identifier = { width = 22, get = function(p) return truncate(p.identifier or "", 22) end },
   status = {
     width = 9,
     get = M.project_status_label,
@@ -360,7 +383,7 @@ M.PROJECT_COLUMNS = {
   description = {
     width = 50,
     get = function(p)
-      return (p.description or ""):gsub("[\r\n]+", " "):sub(1, 50)
+      return truncate((p.description or ""):gsub("[\r\n]+", " "), 50)
     end,
   },
   created = { width = 17, get = function(p) return M.format_iso_datetime(p.created_on) end },
@@ -396,7 +419,7 @@ function M.project_entry(project)
         append(" ")
       end
       local text = col.get(project) or ""
-      local padded = string.format("%-" .. col.width .. "s", text)
+      local padded = pad(text, col.width)
       if col.highlight then
         local hl_group = col.highlight(project)
         if hl_group then

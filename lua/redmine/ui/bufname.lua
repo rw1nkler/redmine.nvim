@@ -7,10 +7,7 @@ function M.sanitize(text)
   text = (text or ""):gsub("[/\\\r\n]", " ")
   text = text:gsub("%s+", " ")
   text = text:gsub("^%s+", ""):gsub("%s+$", "")
-  if #text > 60 then
-    text = text:sub(1, 60)
-  end
-  return text
+  return vim.fn.strcharpart(text, 0, 60)
 end
 
 --- "#123 Subject text" for a buffer name/title, sanitized.

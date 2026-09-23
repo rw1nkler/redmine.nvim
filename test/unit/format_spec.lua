@@ -135,6 +135,58 @@ describe("redmine.ui.format", function()
     assert.truthy(status_hl)
   end)
 
+  describe("non-ASCII text", function()
+    local subjects = {
+      "Plain ASCII subject that is long enough to need truncating here",
+      "Naprawić błąd logowania użytkowników z hasłem zawierającym ąęśćż znaki",
+      "ログイン時にセッションが切れる問題を修正する必要がある",
+    }
+
+    local function line_for(subject)
+      local explicit = config.explicit
+      config.explicit = vim.tbl_extend("force", explicit, { issue_columns = { "id", "subject", "status" } })
+      local line = format.issue_line({ id = 1, subject = subject, status = { name = "New" } })
+      config.explicit = explicit
+      return line
+    end
+
+    local function valid_utf8(s)
+      local i = 1
+      while i <= #s do
+        local c = s:byte(i)
+        local len = c < 0x80 and 1 or (c >= 0xC2 and c <= 0xDF) and 2 or (c >= 0xE0 and c <= 0xEF) and 3
+          or (c >= 0xF0 and c <= 0xF4) and 4
+        if not len or i + len - 1 > #s then
+          return false
+        end
+        for j = i + 1, i + len - 1 do
+          local b = s:byte(j)
+          if b < 0x80 or b > 0xBF then
+            return false
+          end
+        end
+        i = i + len
+      end
+      return true
+    end
+
+    it("never cuts a multi-byte character in half", function()
+      for _, s in ipairs(subjects) do
+        local line = line_for(s)
+        assert.is_true(valid_utf8(line), "invalid UTF-8: " .. line)
+      end
+    end)
+
+    it("keeps later columns aligned whatever the subject's script", function()
+      local starts = {}
+      for _, s in ipairs(subjects) do
+        table.insert(starts, vim.fn.strdisplaywidth(line_for(s):match("^(.-)New")))
+      end
+      assert.equals(starts[1], starts[2])
+      assert.equals(starts[1], starts[3])
+    end)
+  end)
+
   it("sorts issues by assignee name, missing assignees last", function()
     local issues = {
       { id = 1, assigned_to = { name = "Carol" } },
