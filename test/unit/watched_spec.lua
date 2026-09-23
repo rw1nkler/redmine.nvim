@@ -97,3 +97,49 @@ describe("redmine.ui.watched.check_silently", function()
     assert.same({}, notified)
   end)
 end)
+
+describe("redmine.ui.watched.open", function()
+  local tmp, orig, shown
+
+  before_each(function()
+    tmp = vim.fn.tempname()
+    local picker = require("redmine.ui.picker")
+    orig = { state_dir = config.state_dir, get_client = redmine.get_client, pick_issues = picker.pick_issues, notify = vim.notify }
+    config.state_dir = function()
+      return tmp
+    end
+    -- Like Redmine: ids it can't return are silently left out.
+    redmine.get_client = function()
+      return {
+        get_all = function(_, _, _, _, cb)
+          cb({ ok = true, items = { { id = 1, subject = "Still here", updated_on = "t" } } })
+        end,
+      }
+    end
+    picker.pick_issues = function(issues, opts)
+      shown = { issues = issues, opts = opts }
+    end
+    vim.notify = function() end
+  end)
+
+  after_each(function()
+    local picker = require("redmine.ui.picker")
+    config.state_dir, redmine.get_client, picker.pick_issues, vim.notify = orig.state_dir, orig.get_client, orig.pick_issues, orig.notify
+    vim.fn.delete(tmp, "rf")
+  end)
+
+  it("lists watched issues Redmine no longer returns, so they can be unwatched", function()
+    watches.watch(1, "t")
+    watches.watch(404, "t")
+    watched.open()
+
+    assert.equals(2, #shown.issues)
+    local gone = shown.issues[2]
+    assert.equals(404, gone.id)
+    assert.equals("(no longer accessible on Redmine)", gone.subject)
+
+    shown.opts.on_watch_toggle(gone)
+    assert.is_false(watches.is_watched(404))
+    assert.is_true(watches.is_watched(1))
+  end)
+end)

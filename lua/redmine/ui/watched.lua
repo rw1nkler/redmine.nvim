@@ -74,11 +74,21 @@ local function fetch_watched(callback)
       callback(result)
       return
     end
+    local found = {}
     for _, issue in ipairs(result.issues) do
+      found[tostring(issue.id)] = true
       local seen = watch_data[tostring(issue.id)]
       issue.__updated = seen and seen.last_seen_updated_on ~= issue.updated_on
     end
-    callback({ ok = true, issues = result.issues })
+    -- Redmine silently drops ids it can't return (deleted, or moved out of
+    -- your reach), so report them rather than lose track of the watch.
+    local missing = {}
+    for _, id in ipairs(ids) do
+      if not found[id] then
+        table.insert(missing, id)
+      end
+    end
+    callback({ ok = true, issues = result.issues, missing = missing })
   end)
 end
 
@@ -90,6 +100,11 @@ function M.open(opts)
     if not result.ok then
       vim.notify("Redmine: failed to check watched issues (" .. (result.error or "error") .. ")", vim.log.levels.ERROR)
       return
+    end
+    -- Listed so `w` can still unwatch them; not dropped automatically, since
+    -- a temporary permission change would otherwise lose the watch.
+    for _, id in ipairs(result.missing or {}) do
+      table.insert(result.issues, { id = tonumber(id), subject = "(no longer accessible on Redmine)", status = {} })
     end
     picker.pick_issues(result.issues, {
       prompt = "Watched Issues",
