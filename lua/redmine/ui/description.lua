@@ -64,6 +64,13 @@ end
 --- current server-side description -- used to resume editing an already-
 --- staged-but-not-yet-sent description instead of losing it.
 function M.open_edit(issue_id, on_save, initial_text)
+  local existing = bufname.find_existing("description", issue_id)
+  if existing and vim.bo[existing].modified then
+    -- Refilling it from the server would throw away the unsaved edits.
+    vim.api.nvim_set_current_buf(existing)
+    return
+  end
+
   local client, err = redmine.get_client()
   if not client then
     vim.notify("Redmine: " .. err, vim.log.levels.ERROR)
