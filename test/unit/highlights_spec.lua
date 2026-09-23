@@ -1,0 +1,11 @@
+describe("redmine highlights", function()
+  it("survive :colorscheme and follow the new scheme's colors", function()
+    vim.cmd("runtime plugin/redmine.lua")
+    vim.cmd("colorscheme habamax")
+
+    local author = vim.api.nvim_get_hl(0, { name = "RedmineJournalAuthor" })
+    local identifier = vim.api.nvim_get_hl(0, { name = "Identifier", link = false })
+    assert.is_true(author.bold)
+    assert.equals(identifier.fg, author.fg)
+  end)
+end)
