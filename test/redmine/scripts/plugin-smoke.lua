@@ -1,0 +1,81 @@
+-- Drives the plugin's real client and rendering code against the live
+-- test Redmine (see setup.sh), to catch what the API-only test-api.sh
+-- can't: crashes on real response shapes (e.g. JSON null fields).
+--
+-- Usage: set -a; . test/redmine/.env.integration; set +a
+--        nvim --headless -u NONE --noplugin -l test/redmine/scripts/plugin-smoke.lua <plugin-dir>
+vim.opt.rtp:prepend(_G.arg[1])
+
+local config = require("redmine.config")
+local format = require("redmine.ui.format")
+local issue_ui = require("redmine.ui.issue")
+local issues_api = require("redmine.api.issues")
+local projects_api = require("redmine.api.projects")
+
+local failures = 0
+local function check(label, ok, detail)
+  print((ok and "PASS: " or "FAIL: ") .. label .. (ok and "" or (" -- " .. tostring(detail))))
+  if not ok then
+    failures = failures + 1
+  end
+end
+
+-- Runs one callback-style API call to completion.
+local function await(fn, ...)
+  local result
+  local args = { ... }
+  table.insert(args, function(r)
+    result = r
+  end)
+  fn(unpack(args))
+  vim.wait(30000, function()
+    return result ~= nil
+  end)
+  return result or { ok = false, error = "timeout" }
+end
+
+local client, err = require("redmine.init").get_client()
+if not client then
+  print("FAIL: no client -- " .. tostring(err))
+  os.exit(1)
+end
+
+-- Every picker column, including the ones that are often null (due_date...).
+config.setup({ issue_columns = vim.tbl_keys(format.COLUMNS), project_columns = vim.tbl_keys(format.PROJECT_COLUMNS) })
+
+local list = await(issues_api.list, client, { project_id = "redmine-nvim-test", status_id = "*" })
+check("list issues", list.ok and #list.issues > 0, list.error)
+for _, issue in ipairs(list.ok and list.issues or {}) do
+  check("picker row for #" .. issue.id, pcall(format.issue_line, issue))
+  local full = await(issues_api.get, client, issue.id, { include_journals = true })
+  check("fetch #" .. issue.id, full.ok, full.error)
+  if full.ok then
+    check("issue buffer for #" .. issue.id, pcall(issue_ui._render, full.issue, {}))
+  end
+end
+
+local projects = await(projects_api.list, client)
+check("list projects", projects.ok, projects.error)
+for _, p in ipairs(projects.ok and projects.projects or {}) do
+  check("project row for " .. p.identifier, pcall(format.project_line, p))
+end
+
+-- :RedmineNewIssue omits the description when it's left empty.
+local created = await(issues_api.create, client, {
+  project_id = "redmine-nvim-test",
+  tracker_id = list.ok and list.issues[1].tracker.id or nil,
+  subject = "Smoke test: created without a description",
+})
+check("create an issue without a description", created.ok, created.error)
+if created.ok then
+  local got = await(issues_api.get, client, created.issue.id, { include_journals = true, include_allowed_statuses = true })
+  check("fetch it", got.ok, got.error)
+  if got.ok then
+    check("its description isn't the truthy vim.NIL", got.issue.description ~= vim.NIL)
+    check("issue buffer for it", pcall(issue_ui._render, got.issue, {}))
+    check("allowed_statuses is returned", type(got.issue.allowed_statuses) == "table")
+  end
+end
+
+print(failures == 0 and "All plugin smoke checks passed." or (failures .. " plugin smoke check(s) failed."))
+os.exit(failures == 0 and 0 or 1)

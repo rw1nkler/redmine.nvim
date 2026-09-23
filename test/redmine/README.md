@@ -63,6 +63,18 @@ project listing, issue listing/filtering, issue+journal retrieval,
 pagination, a nonexistent issue (404), and authentication failures
 (missing API key, wrong Basic Auth) (401).
 
+## Run the plugin against it
+
+```
+set -a; . .env.integration; set +a
+nvim --headless -u NONE --noplugin -l scripts/plugin-smoke.lua ../..
+```
+
+Drives the plugin's real client and rendering code against the instance:
+renders every seeded issue (picker row with every column, issue buffer)
+and an issue created without a description, where Redmine returns JSON
+`null` fields. Both scripts also run in CI.
+
 ## Seeded data
 
 - Projects: `Redmine.nvim Test Project` (`redmine-nvim-test`),

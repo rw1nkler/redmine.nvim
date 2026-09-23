@@ -98,6 +98,36 @@ jobs:
             luacov.report.out
             luacov.report.html
 
+  # Against a real Redmine 6.1.4 (test/redmine/). Runs on the runner itself,
+  # not in debian:trixie, since it needs Docker.
+  integration:
+    name: integration (Redmine 6.1.4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start and seed Redmine
+        run: ./test/redmine/scripts/setup.sh
+
+      - name: REST API checks
+        run: ./test/redmine/scripts/test-api.sh
+
+      - name: Install Neovim
+        run: |
+          curl -sL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" -o /tmp/nvim.tar.gz
+          mkdir -p "$RUNNER_TEMP/nvim"
+          tar xzf /tmp/nvim.tar.gz -C "$RUNNER_TEMP/nvim" --strip-components=1
+          echo "$RUNNER_TEMP/nvim/bin" >> "$GITHUB_PATH"
+
+      - name: Plugin smoke test against the live instance
+        run: |
+          set -a; . test/redmine/.env.integration; set +a
+          nvim --headless -u NONE --noplugin -l test/redmine/scripts/plugin-smoke.lua "$GITHUB_WORKSPACE"
+
+      - name: Redmine logs
+        if: failure()
+        run: docker compose -f test/redmine/compose.yml logs --tail 200
+
   # Every installation method documented in README.md's "Installation"
   # section, each verified to actually load the plugin (:Redmine exists)
   # from this exact checkout -- not just that the snippet looks plausible.

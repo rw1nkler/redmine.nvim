@@ -286,6 +286,8 @@ See `test/redmine/README.md` for details.
 ```sh
 ./test/redmine/scripts/setup.sh
 ./test/redmine/scripts/test-api.sh
+set -a; . test/redmine/.env.integration; set +a
+nvim --headless -u NONE --noplugin -l test/redmine/scripts/plugin-smoke.lua .
 ```
 
 ### Unit tests
