@@ -168,7 +168,9 @@ local function resolve_field(merged, literal, cmd, json_key)
     return resolve_cmd(cmd)
   end
   if merged.credentials_cmd then
-    return resolve_credentials_json(merged.credentials_cmd)[json_key]
+    local value = resolve_credentials_json(merged.credentials_cmd)[json_key]
+    -- JSON null decodes to the truthy vim.NIL; treat any non-string as unset.
+    return type(value) == "string" and value or nil
   end
   return nil
 end
@@ -227,6 +229,16 @@ function M.resolve()
   end)
   if not ok then
     return nil, err
+  end
+
+  -- is_configured() only checks that a source exists for each field; the
+  -- source can still come up empty (a credentials_cmd JSON without that
+  -- key, a *_cmd that prints nothing).
+  for _, field in ipairs({ "url", "user", "password", "api_key" }) do
+    if type(merged[field]) ~= "string" or merged[field] == "" then
+      local hint = merged.credentials_cmd and (' (is "' .. field .. '" in credentials_cmd\'s JSON?)') or ""
+      return nil, "redmine: " .. field .. " resolved to an empty value" .. hint
+    end
   end
   return merged, nil
 end

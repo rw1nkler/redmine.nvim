@@ -99,6 +99,7 @@ describe("redmine.config", function()
     it("resolves *_CMD env vars the same way as REDMINE_PASSWORD etc.", function()
       vim.env.REDMINE_URL = "http://x"
       vim.env.REDMINE_USER = "dev"
+      vim.env.REDMINE_PASSWORD = "pw"
       vim.env.REDMINE_API_KEY_CMD = "printf 'env-key'"
       assert.equals("env-key", config.resolve().api_key)
     end)
@@ -156,6 +157,39 @@ describe("redmine.config", function()
       end)
       assert.is_nil(cfg)
       assert.truthy(err:match("^redmine: credentials_cmd did not print a JSON object"))
+    end)
+  end)
+
+  describe("resolve() validation", function()
+    it("returns an error (not a crash later) when credentials_cmd's JSON lacks a field", function()
+      config.setup({ credentials_cmd = [[printf '{"url":"http://x","user":"dev","api_key":"k"}']] })
+      assert.is_true(config.is_configured())
+      local cfg, err = config.resolve()
+      assert.is_nil(cfg)
+      assert.truthy(err:find("password", 1, true))
+    end)
+
+    it("treats a JSON null value as missing", function()
+      config.setup({ credentials_cmd = [[printf '{"url":"http://x","user":"dev","password":null,"api_key":"k"}']] })
+      local cfg, err = config.resolve()
+      assert.is_nil(cfg)
+      assert.truthy(err:find("password", 1, true))
+    end)
+
+    it("rejects a *_cmd that prints nothing", function()
+      config.setup({ url = "http://x", user = "dev", password_cmd = "true", api_key = "k" })
+      local cfg, err = config.resolve()
+      assert.is_nil(cfg)
+      assert.truthy(err:find("password resolved to an empty value", 1, true))
+    end)
+
+    it("makes get_client() return an error instead of raising", function()
+      config.setup({ credentials_cmd = [[printf '{"url":"http://x","user":"dev","api_key":"k"}']] })
+      local redmine = require("redmine.init")
+      local ok, client, err = pcall(redmine.get_client)
+      assert.is_true(ok, "get_client raised: " .. tostring(client))
+      assert.is_nil(client)
+      assert.truthy(err:find("password", 1, true))
     end)
   end)
 
