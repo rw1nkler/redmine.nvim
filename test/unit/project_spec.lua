@@ -57,3 +57,29 @@ describe("redmine.ui.project.select", function()
     assert.is_nil(queries[3].status)
   end)
 end)
+
+describe("redmine.ui.new_issue project step", function()
+  it("never offers closed projects, which Redmine won't create issues in", function()
+    local orig = { get_client = redmine.get_client, pick = picker.pick }
+    local queries, shown = {}, nil
+    redmine.get_client = function()
+      return {
+        get_all = function(_, _, query, _, cb)
+          table.insert(queries, query or {})
+          cb({ ok = true, items = { { id = 1, name = "Web", identifier = "web", status = 1 } } })
+        end,
+      }
+    end
+    picker.pick = function(_, opts)
+      shown = opts
+    end
+    project_ui.show_closed = true
+
+    require("redmine.ui.new_issue").create()
+
+    redmine.get_client, picker.pick = orig.get_client, orig.pick
+    project_ui.show_closed = nil
+    assert.is_nil(queries[1].status)
+    assert.is_nil(shown.close_mappings)
+  end)
+end)

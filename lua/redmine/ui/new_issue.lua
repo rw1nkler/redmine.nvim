@@ -205,7 +205,7 @@ function M.create(on_back)
     pick_tracker(client, project, function()
       M.create(on_back)
     end)
-  end, { on_back = on_back })
+  end, { on_back = on_back, active_only = true }) -- closed projects are read-only
 end
 
 return M

@@ -10,7 +10,8 @@ local M = {}
 -- Toggled with "c" in the picker; starts from config.show_closed_projects.
 M.show_closed = nil
 
---- opts = { on_back() } -- e.g. return to the main :Redmine menu.
+--- opts = { on_back() (e.g. return to the main :Redmine menu),
+---   active_only (never list closed projects, e.g. to create an issue in) }
 function M.select(callback, opts)
   opts = opts or {}
   local client, err = redmine.get_client()
@@ -23,6 +24,7 @@ function M.select(callback, opts)
   if show_closed == nil then
     show_closed = config.get().show_closed_projects
   end
+  show_closed = show_closed and not opts.active_only
 
   projects_api.list(client, { include_closed = show_closed }, function(result)
     if not result.ok then
@@ -39,12 +41,12 @@ function M.select(callback, opts)
       end,
       on_select = callback,
       on_back = opts.on_back,
-      close_mappings = {
+      close_mappings = not opts.active_only and {
         c = function()
           M.show_closed = not show_closed
           M.select(callback, opts)
         end,
-      },
+      } or nil,
     })
   end)
 end
