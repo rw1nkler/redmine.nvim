@@ -124,7 +124,10 @@ function Client:request(opts, callback)
       local status = tonumber(status_str)
       local decoded = nil
       if body ~= nil and body ~= "" then
-        local success, result = pcall(vim.json.decode, body)
+        -- Redmine sends unset fields (description, due_date, closed_on, ...)
+        -- as JSON null, which would otherwise decode to vim.NIL: truthy, so
+        -- `x or ""` guards all over the UI wouldn't catch it.
+        local success, result = pcall(vim.json.decode, body, { luanil = { object = true } })
         if success then
           decoded = result
         else

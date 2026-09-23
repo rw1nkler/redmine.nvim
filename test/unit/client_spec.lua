@@ -66,6 +66,12 @@ describe("redmine.api.client", function()
       assert.equals(1, r.body.issues[1].id)
     end)
 
+    it("decodes JSON null fields to nil, not the truthy vim.NIL", function()
+      local r = request({ path = "/issues/7.json" }, curl_ok('{"issue":{"id":7,"description":null,"due_date":null}}', 200))
+      assert.is_nil(r.body.issue.description)
+      assert.is_nil(r.body.issue.due_date)
+    end)
+
     it("treats an empty 204 body (Redmine's PUT response) as success", function()
       local r = request({ method = "PUT", path = "/issues/1.json" }, curl_ok("", 204))
       assert.is_true(r.ok)
