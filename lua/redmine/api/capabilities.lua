@@ -32,7 +32,7 @@ end
 --- Run the safe, read-only capability checks. Calls callback(state) once
 --- done. Mutating capabilities are left as-is (nil until actually used).
 function M.detect(client, callback)
-  projects_api.list(client, function(result)
+  projects_api.list(client, nil, function(result)
     M.state.list_projects = result.ok
 
     issues_api.list(client, { limit = 1 }, function(list_result)

@@ -81,7 +81,13 @@ empty_project = find_or_create_project(
   description: "Empty project with no issues."
 )
 
-[main_project, large_project, empty_project].each do |project|
+closed_project = find_or_create_project(
+  identifier: "redmine-nvim-closed",
+  name: "Redmine.nvim Closed Project",
+  description: "Closed (read-only) project."
+)
+
+[main_project, large_project, empty_project, closed_project].each do |project|
   [developer, other_user].each do |user|
     next if Member.find_by(project_id: project.id, user_id: user.id)
 
@@ -101,6 +107,8 @@ observer = find_or_create_user(
 unless Member.find_by(project_id: main_project.id, user_id: observer.id)
   Member.create!(project: main_project, user: observer, roles: [observer_role])
 end
+
+closed_project.close unless closed_project.status == Project::STATUS_CLOSED
 
 CATEGORY_NAMES = %w[Authentication Payments Infrastructure Documentation]
 CATEGORY_NAMES.each do |name|

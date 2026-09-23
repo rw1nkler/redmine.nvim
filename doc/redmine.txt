@@ -98,6 +98,7 @@ Or configure directly in Lua: >lua
       -- Available: id, name, identifier, status, visibility, description,
       -- created, updated
       project_columns = { "id", "name", "identifier", "status" },
+      show_closed_projects = false, -- archived ones are never listed by Redmine
 
       status_highlights = {}, -- e.g. { ["In Progress"] = "DiagnosticInfo" }
       status_highlight_open = "RedmineStatusOpen",     -- fallback for unlisted
@@ -226,9 +227,10 @@ Pickers (|:Redmine| and every other issue/project/menu picker): >
     w      Watch / unwatch
     -      Go back
     s      Sort issue list
+    c      Show / hide closed projects
     q      Close
 <
-`w`, `-`, and `s` are available in Telescope pickers.
+`w`, `-`, `s`, and `c` are available in Telescope pickers.
 
 Issue buffer (opens from a picker, |:RedmineRefresh|, or
 |:RedmineFromBranch|): >

@@ -68,6 +68,10 @@ local defaults = {
   -- updated. See lua/redmine/ui/format.lua M.PROJECT_COLUMNS.
   project_columns = { "id", "name", "identifier", "status" },
 
+  -- List closed (read-only) projects too; "c" in the project picker
+  -- toggles it for the session.
+  show_closed_projects = false,
+
   -- Highlight group applied to the status name (the "status" column),
   -- keyed by the exact status name on your Redmine instance. A status
   -- name not listed here falls back to status_highlight_open / _closed

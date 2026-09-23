@@ -54,8 +54,19 @@ for _, issue in ipairs(list.ok and list.issues or {}) do
   end
 end
 
-local projects = await(projects_api.list, client)
+local projects = await(projects_api.list, client, {})
 check("list projects", projects.ok, projects.error)
+local function has_closed(result)
+  for _, p in ipairs(result.ok and result.projects or {}) do
+    if p.identifier == "redmine-nvim-closed" then
+      return true
+    end
+  end
+  return false
+end
+check("closed projects are hidden by default", projects.ok and not has_closed(projects))
+local with_closed = await(projects_api.list, client, { include_closed = true })
+check("closed projects are listed on request", has_closed(with_closed), with_closed.error)
 for _, p in ipairs(projects.ok and projects.projects or {}) do
   check("project row for " .. p.identifier, pcall(format.project_line, p))
 end

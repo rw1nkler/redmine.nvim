@@ -72,6 +72,8 @@ end
 ---     fires regardless of whether anything is currently selected/matched),
 ---   on_sort() (Telescope only: "s" in normal mode closes this picker and
 ---     calls on_sort(); same always-fires semantics as on_back),
+---   close_mappings = { [key] = fn() } (Telescope only: like on_back, for
+---     any normal-mode key),
 ---   preview_lines(item) -> string[] (Telescope only, and only when
 ---     config.preview is true: shows a preview pane rendered by this
 ---     function for the currently-highlighted entry),
@@ -128,16 +130,11 @@ local function pick_generic_with_telescope(items, opts)
             end
           end)
         end
-        if opts.on_back then
-          map("n", "-", function()
+        local closing = vim.tbl_extend("force", opts.close_mappings or {}, { ["-"] = opts.on_back, s = opts.on_sort })
+        for key, fn in pairs(closing) do
+          map("n", key, function()
             actions.close(prompt_bufnr)
-            opts.on_back()
-          end)
-        end
-        if opts.on_sort then
-          map("n", "s", function()
-            actions.close(prompt_bufnr)
-            opts.on_sort()
+            fn()
           end)
         end
         return true

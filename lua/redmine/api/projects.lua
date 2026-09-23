@@ -2,8 +2,11 @@ local M = {}
 
 --- List all projects. Projects are few enough that we do not bother
 --- paginating in the UI, but we still follow pagination to be correct.
-function M.list(client, callback)
-  client:get_all("/projects.json", nil, "projects", function(result)
+--- Redmine lists only active ones unless opts.include_closed is set.
+--- Archived projects are never returned, not even to admins.
+function M.list(client, opts, callback)
+  local query = opts and opts.include_closed and { status = "1|5" } or nil
+  client:get_all("/projects.json", query, "projects", function(result)
     if not result.ok then
       callback(result)
       return
