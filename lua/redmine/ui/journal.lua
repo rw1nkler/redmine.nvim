@@ -34,9 +34,18 @@ local function send_edit(buf, issue_id, journal_id)
 
   journals_api.update(client, journal_id, notes, function(result)
     if not result.ok then
-      capabilities.set("edit_journal", false)
-      if result.error == "forbidden" or result.error == "unprocessable" or result.status == 404 then
-        vim.notify("Journal editing is not supported by this Redmine instance.", vim.log.levels.WARN)
+      if result.status == 404 then
+        -- Only a missing endpoint says anything about the instance's
+        -- capabilities; a 403/422/network error is about this one edit.
+        capabilities.set("edit_journal", false)
+        vim.notify("Redmine: journal editing isn't supported by this Redmine instance (or the entry no longer exists).", vim.log.levels.WARN)
+      elseif result.error == "forbidden" then
+        vim.notify("Redmine: you're not allowed to edit this journal entry.", vim.log.levels.WARN)
+      elseif result.error == "unprocessable" then
+        vim.notify(
+          "Redmine rejected the edit: " .. table.concat(result.errors or {}, "; ") .. ". Your edits are preserved in this buffer.",
+          vim.log.levels.ERROR
+        )
       else
         vim.notify(
           "Redmine: failed to update journal (" .. (result.error or "error") .. "). Your edits are preserved in this buffer.",
