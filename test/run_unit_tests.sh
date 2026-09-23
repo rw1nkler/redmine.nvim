@@ -2,6 +2,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+# Tests must not pick up your real Redmine credentials.
+unset $(env | grep -o '^REDMINE_[A-Z_]*')
 PLENARY_DIR="$(find "$HOME/.local/share/nvim/site/pack" -maxdepth 3 -type d -name plenary.nvim | head -n1)"
 
 nvim --headless --noplugin -u NONE \
