@@ -52,18 +52,36 @@ function M.pick_status(issue_id, on_select)
     return
   end
 
-  issues_api.statuses(client, function(result)
-    if not result.ok then
-      vim.notify("Redmine: failed to fetch statuses", vim.log.levels.ERROR)
-      return
-    end
-    picker.pick(result.statuses, {
+  local function show(statuses)
+    picker.pick(statuses, {
       prompt = "New status for #" .. issue_id,
+      empty_message = "Redmine: no status changes allowed for #" .. issue_id,
       format_item = function(s)
         return s.name
       end,
       on_select = on_select,
     })
+  end
+
+  issues_api.get(client, issue_id, { include_allowed_statuses = true }, function(result)
+    if not result.ok then
+      vim.notify("Redmine: failed to fetch #" .. issue_id, vim.log.levels.ERROR)
+      return
+    end
+    -- Only the transitions this issue's workflow allows for this user.
+    if result.issue.allowed_statuses then
+      show(result.issue.allowed_statuses)
+      return
+    end
+    -- A Redmine without allowed_statuses: offer every status; the workflow
+    -- may still reject the choice when the change is sent.
+    issues_api.statuses(client, function(r)
+      if not r.ok then
+        vim.notify("Redmine: failed to fetch statuses", vim.log.levels.ERROR)
+        return
+      end
+      show(r.statuses)
+    end)
   end)
 end
 

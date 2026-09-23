@@ -32,13 +32,19 @@ function M.list_all(client, filters, callback)
   end)
 end
 
---- Fetch a single issue. opts.include_journals fetches journals inline.
+--- Fetch a single issue. opts.include_journals fetches journals inline;
+--- opts.include_allowed_statuses fetches the status transitions the
+--- workflow allows for this issue and user.
 function M.get(client, id, opts, callback)
   opts = opts or {}
-  local query = nil
+  local include = {}
   if opts.include_journals then
-    query = { include = "journals" }
+    table.insert(include, "journals")
   end
+  if opts.include_allowed_statuses then
+    table.insert(include, "allowed_statuses")
+  end
+  local query = #include > 0 and { include = table.concat(include, ",") } or nil
   client:request({ method = "GET", path = "/issues/" .. id .. ".json", query = query }, function(result)
     if not result.ok then
       callback(result)
