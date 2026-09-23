@@ -8,7 +8,7 @@
 
 local M = {}
 
-local MAX_ENTRIES = 200
+M.MAX_ENTRIES = 200
 local BODY_PREVIEW_LIMIT = 2000
 
 M.enabled = false
@@ -52,7 +52,7 @@ function M.log(entry)
   entry.body_preview = truncate(entry.body)
   entry.body = nil
   table.insert(M.entries, entry)
-  while #M.entries > MAX_ENTRIES do
+  while #M.entries > M.MAX_ENTRIES do
     table.remove(M.entries, 1)
   end
   if M.on_log then

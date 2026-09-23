@@ -29,17 +29,22 @@ local function append(entry)
   if not buf or not vim.api.nvim_buf_is_valid(buf) then
     return
   end
-  local lines = debug_log.format_entry(entry)
-  vim.bo[buf].modifiable = true
-  local last = vim.api.nvim_buf_line_count(buf)
-  -- Replace the initial placeholder line the first time something arrives.
-  if #debug_log.entries == 1 then
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  if #debug_log.entries >= debug_log.MAX_ENTRIES then
+    -- The oldest entry was dropped; drop it from the buffer too.
+    render_all()
   else
-    vim.api.nvim_buf_set_lines(buf, last, last, false, lines)
+    local lines = debug_log.format_entry(entry)
+    vim.bo[buf].modifiable = true
+    local last = vim.api.nvim_buf_line_count(buf)
+    -- Replace the initial placeholder line the first time something arrives.
+    if #debug_log.entries == 1 then
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    else
+      vim.api.nvim_buf_set_lines(buf, last, last, false, lines)
+    end
+    vim.bo[buf].modifiable = false
+    vim.bo[buf].modified = false
   end
-  vim.bo[buf].modifiable = false
-  vim.bo[buf].modified = false
 
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     local win_last = vim.api.nvim_buf_line_count(buf)
