@@ -398,7 +398,7 @@ function M.open_in_browser()
     return
   end
   vim.ui.input({ prompt = "Open issue # in browser: " }, function(input)
-    local id = input and tonumber(input)
+    local id = input and tonumber(vim.trim(input):match("^#?(%d+)$"))
     if not id then
       vim.notify("Redmine: invalid issue number", vim.log.levels.WARN)
       return
@@ -425,7 +425,10 @@ end
 M._issue_id_from_branch = issue_id_from_branch
 
 function M.from_branch()
-  local out = vim.system({ "git", "rev-parse", "--abbrev-ref", "HEAD" }, { text = true }):wait()
+  -- The current file's repository, which needn't be Neovim's cwd.
+  local file = vim.api.nvim_buf_get_name(0)
+  local dir = vim.bo.buftype == "" and vim.fn.isdirectory(vim.fs.dirname(file)) == 1 and vim.fs.dirname(file) or nil
+  local out = vim.system({ "git", "rev-parse", "--abbrev-ref", "HEAD" }, { text = true, cwd = dir }):wait()
   if out.code ~= 0 then
     vim.notify("Redmine: not in a git repository (or no current branch)", vim.log.levels.WARN)
     return
