@@ -9,87 +9,43 @@ env:
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
-  lint:
-    name: luacheck
+  # luacheck, the unit tests on the oldest supported Neovim, and the unit
+  # tests under coverage on stable.
+  test:
+    name: lint, unit tests, coverage
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
-      - name: Install git (needed by actions/checkout)
+      - name: Install git/curl/luarocks
         run: |
           apt-get update
-          apt-get install -y git ca-certificates
+          apt-get install -y git ca-certificates curl luarocks lua5.1 liblua5.1-0-dev
 
       - uses: actions/checkout@v4
 
-      - name: Install luacheck
+      - name: Install luacheck, luacov and plenary.nvim
         run: |
-          apt-get install -y luarocks lua5.1 liblua5.1-0-dev
           luarocks install luacheck
+          luarocks install luacov
+          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim \
+            "$HOME/.local/share/nvim/site/pack/vendor/start/plenary.nvim"
 
-      - name: Run luacheck
+      - name: Install Neovim v0.10.4 and stable
+        run: |
+          for v in v0.10.4 stable; do
+            curl -sL "https://github.com/neovim/neovim/releases/download/$v/nvim-linux-x86_64.tar.gz" -o /tmp/nvim.tar.gz
+            mkdir -p "/opt/nvim-$v"
+            tar xzf /tmp/nvim.tar.gz -C "/opt/nvim-$v" --strip-components=1
+          done
+
+      - name: luacheck
         run: luacheck lua plugin test/unit
 
-  test:
-    name: unit tests (Neovim ${{ matrix.neovim_version }})
-    runs-on: ubuntu-latest
-    container: debian:trixie
-    strategy:
-      fail-fast: false
-      matrix:
-        neovim_version: ["v0.10.4", "stable"]
-    steps:
-      - name: Install git/curl (needed by actions/checkout and Neovim setup)
-        run: |
-          apt-get update
-          apt-get install -y git ca-certificates curl
+      - name: Unit tests (Neovim v0.10.4)
+        run: PATH="/opt/nvim-v0.10.4/bin:$PATH" ./test/run_unit_tests.sh
 
-      - uses: actions/checkout@v4
-
-      - name: Install Neovim
-        run: |
-          curl -sL "https://github.com/neovim/neovim/releases/download/${{ matrix.neovim_version }}/nvim-linux-x86_64.tar.gz" -o /tmp/nvim.tar.gz
-          mkdir -p /opt/nvim
-          tar xzf /tmp/nvim.tar.gz -C /opt/nvim --strip-components=1
-          echo "/opt/nvim/bin" >> "$GITHUB_PATH"
-
-      - name: Install plenary.nvim
-        run: |
-          mkdir -p "$HOME/.local/share/nvim/site/pack/vendor/start"
-          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim \
-            "$HOME/.local/share/nvim/site/pack/vendor/start/plenary.nvim"
-
-      - name: Run unit tests
-        run: ./test/run_unit_tests.sh
-
-  coverage:
-    name: coverage
-    runs-on: ubuntu-latest
-    container: debian:trixie
-    steps:
-      - name: Install git/curl
-        run: |
-          apt-get update
-          apt-get install -y git ca-certificates curl
-
-      - uses: actions/checkout@v4
-
-      - name: Install Neovim
-        run: |
-          curl -sL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" -o /tmp/nvim.tar.gz
-          mkdir -p /opt/nvim
-          tar xzf /tmp/nvim.tar.gz -C /opt/nvim --strip-components=1
-          echo "/opt/nvim/bin" >> "$GITHUB_PATH"
-
-      - name: Install plenary.nvim and luacov
-        run: |
-          mkdir -p "$HOME/.local/share/nvim/site/pack/vendor/start"
-          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim \
-            "$HOME/.local/share/nvim/site/pack/vendor/start/plenary.nvim"
-          apt-get install -y luarocks lua5.1 liblua5.1-0-dev
-          luarocks install luacov
-
-      - name: Run tests under coverage
-        run: ./test/run_coverage.sh
+      - name: Unit tests under coverage (Neovim stable)
+        run: PATH="/opt/nvim-stable/bin:$PATH" ./test/run_coverage.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -128,17 +84,12 @@ jobs:
         if: failure()
         run: docker compose -f test/redmine/compose.yml logs --tail 200
 
-  # Every installation method documented in README.md's "Installation"
-  # section, each verified to actually load the plugin (:Redmine exists)
-  # from this exact checkout -- not just that the snippet looks plausible.
+  # Every installation method documented in README.md, each verified to
+  # load the plugin (:Redmine exists) from this checkout.
   install:
-    name: install via ${{ matrix.manager }}
+    name: install methods
     runs-on: ubuntu-latest
     container: debian:trixie
-    strategy:
-      fail-fast: false
-      matrix:
-        manager: [native-packages, vim.pack, vim-plug, lazy.nvim]
     steps:
       - name: Install git/curl
         run: |
@@ -154,47 +105,54 @@ jobs:
           tar xzf /tmp/nvim.tar.gz -C /opt/nvim --strip-components=1
           echo "/opt/nvim/bin" >> "$GITHUB_PATH"
 
-      - name: Set up ${{ matrix.manager }} and verify redmine.nvim loads
-        env:
-          MANAGER: ${{ matrix.manager }}
+      - name: Verify each installation method
         run: |
-          export XDG_CONFIG_HOME="$RUNNER_TEMP/config"
-          export XDG_DATA_HOME="$RUNNER_TEMP/data"
-          mkdir -p "$XDG_CONFIG_HOME/nvim" "$XDG_DATA_HOME"
+          failed=0
+          for manager in vim.pack lazy.nvim vim-plug native-packages; do
+            export XDG_CONFIG_HOME="$RUNNER_TEMP/$manager/config"
+            export XDG_DATA_HOME="$RUNNER_TEMP/$manager/data"
+            mkdir -p "$XDG_CONFIG_HOME/nvim" "$XDG_DATA_HOME"
 
-          case "$MANAGER" in
-            native-packages)
-              mkdir -p "$XDG_DATA_HOME/nvim/site/pack/plugins/start"
-              ln -s "$GITHUB_WORKSPACE" "$XDG_DATA_HOME/nvim/site/pack/plugins/start/redmine.nvim"
-              ;;
-            vim.pack)
-              cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
+            case "$manager" in
+              native-packages)
+                mkdir -p "$XDG_DATA_HOME/nvim/site/pack/plugins/start"
+                ln -s "$GITHUB_WORKSPACE" "$XDG_DATA_HOME/nvim/site/pack/plugins/start/redmine.nvim"
+                ;;
+              vim.pack)
+                cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
           vim.pack.add({ "$GITHUB_WORKSPACE" })
           EOF
-              ;;
-            vim-plug)
-              mkdir -p "$XDG_DATA_HOME/nvim/site/autoload"
-              curl -sL -o "$XDG_DATA_HOME/nvim/site/autoload/plug.vim" \
-                https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
-              cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
+                ;;
+              vim-plug)
+                mkdir -p "$XDG_DATA_HOME/nvim/site/autoload"
+                curl -sL -o "$XDG_DATA_HOME/nvim/site/autoload/plug.vim" \
+                  https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
+                cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
           vim.cmd([[
           call plug#begin()
           Plug '$GITHUB_WORKSPACE'
           call plug#end()
           ]])
           EOF
-              ;;
-            lazy.nvim)
-              git clone --depth 1 -q https://github.com/folke/lazy.nvim "$XDG_DATA_HOME/nvim/lazy/lazy.nvim"
-              cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
+                ;;
+              lazy.nvim)
+                git clone --depth 1 -q https://github.com/folke/lazy.nvim "$XDG_DATA_HOME/nvim/lazy/lazy.nvim"
+                cat > "$XDG_CONFIG_HOME/nvim/init.lua" <<EOF
           vim.opt.rtp:prepend("$XDG_DATA_HOME/nvim/lazy/lazy.nvim")
           require("lazy").setup({
             { dir = "$GITHUB_WORKSPACE", opts = {} },
           }, { root = "$XDG_DATA_HOME/nvim/lazy" })
           EOF
-              ;;
-          esac
+                ;;
+            esac
 
-          nvim --headless \
-            -c "lua if vim.fn.exists(':Redmine') ~= 2 then print('FAIL: redmine.nvim did not load'); vim.cmd('cquit 1') end" \
-            -c "qa!"
+            if nvim --headless \
+              -c "lua if vim.fn.exists(':Redmine') ~= 2 then vim.cmd('cquit 1') end" \
+              -c "qa!"; then
+              printf "\nPASS: %s\n" "$manager"
+            else
+              printf "\nFAIL: %s\n" "$manager"
+              failed=1
+            fi
+          done
+          exit $failed
