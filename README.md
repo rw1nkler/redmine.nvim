@@ -130,8 +130,7 @@ require("redmine").setup({
   user = "yourname",
   password = "yourpassword",
   api_key = "your-api-key",
-  -- Or, instead of the literals above, a command whose trimmed stdout
-  -- is used as the value (see the _CMD env vars above):
+  -- Or a command instead of a literal (see the _CMD env vars above):
   -- url_cmd = "pass show redmine/url",
   -- user_cmd = "pass show redmine/user",
   -- password_cmd = "pass show redmine/password",
@@ -146,57 +145,40 @@ require("redmine").setup({
   draft_indicator = "[draft]",
   picker = "auto",          -- "auto" | "telescope" | "native"
 
-  -- Off by default. When true, issue pickers show a Telescope preview
-  -- pane (description + key metadata) for the highlighted entry. Uses
-  -- data already present in the list response, so no extra request per
-  -- entry. Toggle visibility per-session with Telescope's own <C-_>.
-  --
-  -- Uses a vertical split (list on top at full terminal width, preview
-  -- below) rather than Telescope's default horizontal split, since our
-  -- rows are multi-column and a side-by-side preview crushes them.
-  -- preview_height is the fraction of height given to the preview pane.
+  -- Off by default: Telescope preview pane (description + key metadata)
+  -- for the highlighted entry in issue pickers.
   preview = false,
-  preview_height = 0.25,
+  preview_height = 0.25, -- fraction of height given to the preview pane
 
-  -- Off by default. When true, a watched-issue update also fires an
-  -- OS-level desktop notification (notify-send on Linux, osascript on
-  -- macOS) on top of the existing vim.notify. No external notification
-  -- daemon is required as a dependency: if no supported notifier command
-  -- is found on the system, this silently does nothing.
+  -- Off by default: also fire an OS-level desktop notification
+  -- (notify-send/osascript) on watched-issue updates, on top of
+  -- vim.notify; no-ops silently if no supported notifier is installed.
   desktop_notifications = false,
 
-  -- Columns shown for each issue in pickers, in order. Pick any subset of:
-  --   id, subject, status, tracker, priority, category, milestone, project,
-  --   assignee, author, progress, created, created_date, updated,
-  --   updated_date, due_date, start_date
-  -- An unknown name is skipped with a one-time warning rather than erroring.
+  -- Columns for each issue in pickers, in order (unknown names warn once
+  -- and are skipped). Available: id, subject, status, tracker, priority,
+  -- category, milestone, project, assignee, author, progress, created,
+  -- created_date, updated, updated_date, due_date, start_date
   issue_columns = { "id", "status", "subject", "assignee", "updated", "milestone" },
 
-  -- Columns shown for each project in the project picker, in order. Pick
-  -- any subset of: id, name, identifier, status, visibility, description,
-  -- created, updated. Status ("active"/"closed"/"archived") is colored
-  -- via RedmineProjectStatusActive/Closed/Archived.
+  -- Columns for each project in the project picker, in order. Available:
+  -- id, name, identifier, status, visibility, description, created,
+  -- updated. status colors via RedmineProjectStatusActive/Closed/Archived.
   project_columns = { "id", "name", "identifier", "status" },
 
-  -- Highlight group applied to the status name (the "status" column),
-  -- keyed by exact status name on your instance. Anything not listed
-  -- falls back to status_highlight_open/closed based on
-  -- issue.status.is_closed.
+  -- Highlight per exact status name; unlisted names fall back to
+  -- status_highlight_open/_closed based on issue.status.is_closed.
   status_highlights = {}, -- e.g. { ["In Progress"] = "DiagnosticInfo" }
   status_highlight_open = "RedmineStatusOpen",
   status_highlight_closed = "RedmineStatusClosed",
 
-  -- Icon shown right before the subject, but ONLY for "notable"
-  -- priorities -- a priority not listed here (e.g. a plain "Normal")
-  -- shows no icon at all, so the icon itself flags "this one's
-  -- different". Keyed by exact priority name on your instance.
+  -- Icon before the subject for "notable" priorities only (e.g. a plain
+  -- "Normal" shows none). Keyed by exact priority name.
   priority_icons = {
     Low = "▽", High = "△", Urgent = "▲", Immediate = "‼",
   },
 
-  -- Highlight group used to color that icon, keyed by exact priority
-  -- name. Point at any highlight group, or override the default
-  -- RedminePriority* groups' colors directly (see below).
+  -- Highlight group for that icon, keyed by priority name.
   priority_highlights = {
     Low = "RedminePriorityLow", Normal = "RedminePriorityNormal",
     High = "RedminePriorityHigh", Urgent = "RedminePriorityUrgent",
@@ -345,61 +327,6 @@ on its own. `?` asks for it explicitly instead. Requires
 installed and `require("which-key").setup({})` called somewhere in your
 config -- otherwise `?` just prints a notice instead of erroring.
 
-## Typical workflows
-
-A few common tasks end-to-end, tying the Commands and Keymaps above
-together.
-
-**Browse your issues and add a comment**
-
-1. `:Redmine` (or `:RedmineMyIssues` directly) -> pick "My open issues".
-2. `<CR>` on an issue opens the issue buffer: subject, status, priority,
-   description, and journal.
-3. Press `n` to open a new note (draft) buffer for that issue.
-4. Write the note, then `:w` (or `<C-s>`) -- this only saves the draft
-   **locally**; nothing is sent yet.
-5. Press `S` (works from either the draft buffer or the issue buffer) to
-   actually send it, with a confirmation prompt. Restart Neovim before
-   sending and the draft is still there (`:RedmineDraft` / the `[draft]`
-   marker in pickers and the issue buffer).
-
-**Stage several field changes and send them together**
-
-1. Open an issue (`:Redmine`, or `:RedmineFromBranch` if the issue number
-   is in your current git branch name).
-2. Press `s` to stage a new status, `p` for progress, `a` to reassign,
-   `t` for tracker, `c` for category, and/or `D` to edit the description
-   -- any combination, in any order. Each one only updates what's shown
-   in the buffer (marked with the `RedminePending` highlight, plus a "N
-   pending changes" line near the top); nothing touches the network yet.
-3. `:w` / `<C-s>` / `W` -- sends everything staged as a single request,
-   with a confirmation listing exactly what will change.
-4. Changed your mind before saving? `U` discards every staged change
-   without sending anything.
-
-**Create a new issue**
-
-1. `:RedmineNewIssue` (or `:Redmine` -> "New issue...").
-2. Pick a project, then a tracker, type a subject, pick a priority, and
-   pick an assignee (or leave it unassigned).
-3. A compose buffer opens for the description (optional -- `#`-prefixed
-   lines are instructions and are stripped before sending).
-4. `:w` -- prompts for confirmation, creates the issue, and opens it.
-
-**Watch an issue and get notified when it changes**
-
-1. From an issue buffer, press `w` (or run `:RedmineWatch`) to start
-   watching it.
-2. `:RedmineWatched` any time shows your watched issues; any that
-   changed since you last saw them get the 🔔 indicator.
-3. The background timer (`refresh_interval`, default 300s) checks
-   watched issues automatically and shows a `vim.notify` when one
-   updates -- add an OS-level desktop notification too with
-   `desktop_notifications = true`.
-4. Opening the issue marks it seen again, which clears the indicator.
-
-See "Debugging connectivity" below if issues aren't loading at all.
-
 ## Global keybindings (example)
 
 The plugin itself only registers buffer-local mappings and `:Redmine*`
@@ -428,12 +355,6 @@ vim.keymap.set('n', '<leader>rn', '<cmd>RedmineNewIssue<CR>', { desc = 'Redmine:
 vim.keymap.set('n', '<leader>rb', '<cmd>RedmineFromBranch<CR>', { desc = 'Redmine: open issue from branch name' })
 vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
 vim.keymap.set('n', '<leader>rB', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
-
--- Optional: label the prefix in which-key's popup instead of a generic one.
-local wk_ok, wk = pcall(require, 'which-key')
-if wk_ok then
-  wk.add({ { '<leader>r', group = 'Redmine' } })
-end
 ```
 
 `rf`/`rW`/`rU` (refresh/watch/unwatch) only do something when run from
