@@ -8,11 +8,10 @@ from the command line. Redmine remains the source of truth: the plugin
 never maintains a local cache of issues or journals. There is no AI
 functionality in this plugin.
 
-See `redmine-nvim-implementation-plan.md` for the full design and
-milestone breakdown. Everything below is also available inside Neovim via
-`:help redmine`; run `:checkhealth redmine` to verify your setup (Neovim
-version, `curl`, optional dependencies, configuration, picker backend,
-and local state directory permissions).
+Everything below is also available inside Neovim via `:help redmine`; run
+`:checkhealth redmine` to verify your setup (Neovim version, `curl`,
+optional dependencies, configuration, picker backend, and local state
+directory permissions).
 
 ## Requirements
 

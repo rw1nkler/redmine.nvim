@@ -23,9 +23,6 @@ who work primarily from the command line. Redmine remains the source of
 truth: the plugin never maintains a local cache of issues or journals.
 There is no AI functionality in this plugin.
 
-See the `redmine-nvim-implementation-plan.md` file at the repository root
-for the full design and milestone breakdown.
-
 ==============================================================================
 Requirements                                          *redmine-requirements*
 

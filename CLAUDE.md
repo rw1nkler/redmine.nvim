@@ -12,14 +12,8 @@
 
 6. Do NOT open pull requests, report issues, or in any way communicate with the outside world.
 
-## Implementation Plan
+## Project Reference
 
-The complete implementation plan for this project is maintained separately in:
+The plugin is past its original build-out; there is no separate implementation plan anymore. `doc/redmine.txt` (also readable via `:help redmine`) and `README.md` are the current source of truth for scope, configuration, commands, and keymaps -- keep them in sync with the code.
 
-`redmine-nvim-implementation-plan.md`
-
-**Before implementing or making significant architectural changes, read the implementation plan first.**
-
-The plan defines the project goals, architecture, Redmine 6.1.4 test environment, REST API integration, issue browsing, drafts, watched issues, notifications, testing strategy, milestones, and acceptance criteria.
-
-Treat the implementation plan as the source of truth for the intended scope and development order. Update the plan when significant requirements or architectural decisions change.
+Before making a significant architectural change, verify actual behavior against the real Redmine REST API (e.g. via `test/redmine/`) rather than assuming it -- this codebase has repeatedly found that Redmine's documented behavior and its actual behavior diverge (see e.g. the status_id-on-create comment in `lua/redmine/ui/new_issue.lua`).
