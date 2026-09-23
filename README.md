@@ -210,8 +210,9 @@ They are sent to Redmine together when you save with `:w`, `<C-s>`, or `W`.
 
 Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
 
-Draft, journal-edit, and description-edit buffers -- opened by `n`, `e`,
-and `D` above, or `:RedmineDraft`:
+### Draft, journal-edit, and description-edit buffers
+
+Opened via `n`, `e`, `D` above, or `:RedmineDraft`.
 
 | Key     | Action     |
 | ------- | ---------- |
