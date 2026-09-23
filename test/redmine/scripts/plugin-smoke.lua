@@ -60,6 +60,16 @@ for _, p in ipairs(projects.ok and projects.projects or {}) do
   check("project row for " .. p.identifier, pcall(format.project_line, p))
 end
 
+local users = await(projects_api.assignable_users, client, "redmine-nvim-test")
+check("list assignable users", users.ok, users.error)
+if users.ok then
+  local names = vim.tbl_map(function(u)
+    return u.name
+  end, users.users)
+  check("members with an assignable role are offered", vim.tbl_contains(names, "Dev Eloper"), vim.inspect(names))
+  check("members without one are not", not vim.tbl_contains(names, "Obs Erver"), vim.inspect(names))
+end
+
 -- :RedmineNewIssue omits the description when it's left empty.
 local created = await(issues_api.create, client, {
   project_id = "redmine-nvim-test",

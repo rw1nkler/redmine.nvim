@@ -89,6 +89,19 @@ empty_project = find_or_create_project(
   end
 end
 
+# A member Redmine won't accept as an assignee ("Assignee is invalid").
+observer_role = Role.find_by(name: "Observer") || Role.create!(name: "Observer", assignable: false, permissions: [:view_issues])
+observer = find_or_create_user(
+  login: "observer",
+  password: SecureRandom.hex(16),
+  firstname: "Obs",
+  lastname: "Erver",
+  mail: "observer@example.test"
+)
+unless Member.find_by(project_id: main_project.id, user_id: observer.id)
+  Member.create!(project: main_project, user: observer, roles: [observer_role])
+end
+
 CATEGORY_NAMES = %w[Authentication Payments Infrastructure Documentation]
 CATEGORY_NAMES.each do |name|
   next if IssueCategory.find_by(project_id: main_project.id, name: name)
