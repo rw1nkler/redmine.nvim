@@ -506,4 +506,8 @@ function M._foldtext()
   return string.format("%s  (%d line%s)", first_line, count, count == 1 and "" or "s")
 end
 
+-- Exposed purely so unit tests can exercise them without a live buffer.
+M._render = render
+M._pending_to_fields = pending_to_fields
+
 return M

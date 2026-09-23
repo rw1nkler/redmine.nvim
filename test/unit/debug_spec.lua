@@ -19,12 +19,14 @@ describe("redmine.debug", function()
     assert.equals(200, debug_log.entries[1].status)
   end)
 
-  it("caps the number of retained entries", function()
+  it("keeps only the newest 200 entries", function()
     debug_log.enable()
     for i = 1, 250 do
       debug_log.log({ method = "GET", path = "/issues/" .. i .. ".json", ok = true, status = 200 })
     end
-    assert.truthy(#debug_log.entries <= 200)
+    assert.equals(200, #debug_log.entries)
+    assert.equals("/issues/51.json", debug_log.entries[1].path)
+    assert.equals("/issues/250.json", debug_log.entries[200].path)
   end)
 
   it("never stores raw request/response bodies as sent -- only a preview under `body_preview`", function()
@@ -34,13 +36,19 @@ describe("redmine.debug", function()
     assert.equals("hello world", debug_log.entries[1].body_preview)
   end)
 
-  it("format_entry never includes fields that could carry credentials", function()
+  it("truncates long response bodies in the preview", function()
     debug_log.enable()
-    debug_log.log({ method = "GET", path = "/issues.json", ok = true, status = 200, duration_ms = 10 })
-    local lines = debug_log.format_entry(debug_log.entries[1])
-    local text = table.concat(lines, "\n")
-    assert.is_nil(text:match("Authorization"))
-    assert.is_nil(text:match("X%-Redmine%-API%-Key"))
+    debug_log.log({ method = "GET", path = "/x", ok = true, status = 200, body = string.rep("x", 2500) })
+    local preview = debug_log.entries[1].body_preview
+    assert.equals(string.rep("x", 2000) .. "... (500 more bytes)", preview)
+  end)
+
+  it("format_entry shows the transport error when there is no status", function()
+    debug_log.enable()
+    debug_log.log({ method = "GET", path = "/x", ok = false, error = "connection_failed", detail = "refused" })
+    local text = table.concat(debug_log.format_entry(debug_log.entries[1]), "\n")
+    assert.truthy(text:find("CONNECTION_FAILED", 1, true))
+    assert.truthy(text:find("error: connection_failed (refused)", 1, true))
   end)
 
   it("toggle flips and returns the new state", function()

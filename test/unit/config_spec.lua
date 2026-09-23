@@ -159,6 +159,27 @@ describe("redmine.config", function()
     end)
   end)
 
+  describe("setup() merging", function()
+    it("replaces list options wholesale instead of merging by index", function()
+      config.setup({ issue_columns = { "id", "status", "subject" } })
+      config.setup({ issue_columns = { "id" } })
+      assert.same({ "id" }, config.get().issue_columns)
+    end)
+
+    it("merges map options key by key, keeping unmentioned defaults", function()
+      config.setup({ status_highlights = { ["In Progress"] = "DiagnosticInfo" } })
+      local hl = config.get().status_highlights
+      assert.equals("DiagnosticInfo", hl["In Progress"])
+      assert.equals("RedmineStatusNew", hl.New)
+    end)
+
+    it("lets setup() override env vars", function()
+      vim.env.REDMINE_URL = "http://from-env"
+      config.setup({ url = "http://from-setup" })
+      assert.equals("http://from-setup", config.get().url)
+    end)
+  end)
+
   describe("is_configured()", function()
     it("is true when url and credentials all come from commands, without running them", function()
       config.setup({

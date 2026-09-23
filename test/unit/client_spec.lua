@@ -1,4 +1,48 @@
 local Client = require("redmine.api.client")
+local debug_log = require("redmine.debug")
+
+local CFG = {
+  url = "http://localhost:3000/",
+  user = "developer",
+  password = "s3cret-pw",
+  api_key = "k3y-abc123",
+}
+
+-- Runs client:request() against a stubbed vim.system that returns `obj`
+-- as curl's result. Returns the request's result and the curl argv.
+local function request(opts, obj)
+  local args
+  local orig = vim.system
+  vim.system = function(a, _, on_exit)
+    args = a
+    on_exit(obj)
+    return {}
+  end
+  local result
+  local ok, err = pcall(function()
+    Client.new(CFG):request(opts, function(r)
+      result = r
+    end)
+    vim.wait(1000, function()
+      return result ~= nil
+    end)
+  end)
+  vim.system = orig
+  assert(ok, err)
+  return result, args
+end
+
+local function curl_ok(body, status)
+  return { code = 0, stdout = body .. "\n" .. status, stderr = "" }
+end
+
+local function arg_after(args, flag)
+  for i, a in ipairs(args) do
+    if a == flag then
+      return args[i + 1]
+    end
+  end
+end
 
 describe("redmine.api.client", function()
   it("requires url/user/password/api_key", function()
@@ -10,13 +54,154 @@ describe("redmine.api.client", function()
     end)
   end)
 
-  it("constructs without error given full config", function()
-    local client = Client.new({
-      url = "http://localhost:3000/",
-      user = "developer",
-      password = "pw",
-      api_key = "key",
-    })
-    assert.equals("http://localhost:3000", client.url)
+  it("strips trailing slashes from the url", function()
+    assert.equals("http://localhost:3000", Client.new(CFG).url)
+  end)
+
+  describe("request()", function()
+    it("decodes a 2xx JSON body", function()
+      local r = request({ path = "/issues.json" }, curl_ok('{"issues":[{"id":1}]}', 200))
+      assert.is_true(r.ok)
+      assert.equals(200, r.status)
+      assert.equals(1, r.body.issues[1].id)
+    end)
+
+    it("treats an empty 204 body (Redmine's PUT response) as success", function()
+      local r = request({ method = "PUT", path = "/issues/1.json" }, curl_ok("", 204))
+      assert.is_true(r.ok)
+      assert.equals(204, r.status)
+      assert.is_nil(r.body)
+    end)
+
+    it("maps HTTP error statuses to named errors", function()
+      local cases = { [401] = "unauthorized", [403] = "forbidden", [404] = "not_found", [422] = "unprocessable", [500] = "http_error" }
+      for status, name in pairs(cases) do
+        local r = request({ path = "/x" }, curl_ok("", status))
+        assert.is_false(r.ok)
+        assert.equals(status, r.status)
+        assert.equals(name, r.error)
+      end
+    end)
+
+    it("exposes Redmine's validation errors on 422", function()
+      local r = request({ method = "POST", path = "/issues.json" }, curl_ok('{"errors":["Subject cannot be blank"]}', 422))
+      assert.same({ "Subject cannot be blank" }, r.errors)
+    end)
+
+    it("reports a curl failure as connection_failed with its stderr", function()
+      local r = request({ path = "/x" }, { code = 7, stdout = "", stderr = "Failed to connect" })
+      assert.is_false(r.ok)
+      assert.equals("connection_failed", r.error)
+      assert.equals("Failed to connect", r.detail)
+    end)
+
+    it("reports a non-JSON 2xx body as malformed_json", function()
+      local r = request({ path = "/x" }, curl_ok("<html>login</html>", 200))
+      assert.is_false(r.ok)
+      assert.equals("malformed_json", r.error)
+    end)
+
+    it("reports output without a trailing status code as malformed_response", function()
+      local r = request({ path = "/x" }, { code = 0, stdout = "garbage", stderr = "" })
+      assert.is_false(r.ok)
+      assert.equals("malformed_response", r.error)
+    end)
+
+    it("builds the URL with a sorted, percent-encoded query", function()
+      local _, args = request({ path = "/issues.json", query = { subject = "~foo bar", status_id = "*" } }, curl_ok("{}", 200))
+      assert.equals("http://localhost:3000/issues.json?status_id=%2A&subject=~foo%20bar", args[#args])
+    end)
+
+    it("sends the method and a JSON-encoded body", function()
+      local _, args = request({ method = "PUT", path = "/issues/1.json", body = { issue = { notes = "hi" } } }, curl_ok("", 204))
+      assert.equals("PUT", arg_after(args, "-X"))
+      assert.same({ issue = { notes = "hi" } }, vim.json.decode(arg_after(args, "-d")))
+    end)
+
+    it("never puts credentials into the debug log", function()
+      debug_log.clear()
+      debug_log.enable()
+      request({ path = "/issues.json", query = { limit = 1 } }, curl_ok('{"issues":[]}', 200))
+      request({ path = "/x" }, { code = 7, stdout = "", stderr = "Failed to connect" })
+      debug_log.disable()
+
+      assert.equals(2, #debug_log.entries)
+      local text = vim.inspect(debug_log.entries)
+      for _, e in ipairs(debug_log.entries) do
+        text = text .. table.concat(debug_log.format_entry(e), "\n")
+      end
+      for _, secret in ipairs({ CFG.user, CFG.password, CFG.api_key }) do
+        assert.is_nil(text:find(secret, 1, true), "debug log leaked " .. secret)
+      end
+      debug_log.clear()
+    end)
+  end)
+
+  describe("get_all()", function()
+    -- A client whose request() serves `total` items `page_size` at a time.
+    local function paged_client(total, page_size, calls)
+      local client = Client.new(CFG)
+      client.request = function(_, opts, cb)
+        table.insert(calls, opts.query.offset)
+        local page = {}
+        for i = opts.query.offset + 1, math.min(opts.query.offset + page_size, total) do
+          table.insert(page, { id = i })
+        end
+        cb({ ok = true, status = 200, body = { issues = page, total_count = total } })
+      end
+      return client
+    end
+
+    it("follows offset pagination until total_count is reached", function()
+      local calls = {}
+      local result
+      paged_client(5, 2, calls):get_all("/issues.json", nil, "issues", function(r)
+        result = r
+      end)
+      assert.same({ 0, 2, 4 }, calls)
+      assert.is_true(result.ok)
+      assert.equals(5, #result.items)
+      assert.equals(5, result.total_count)
+    end)
+
+    it("stops on an empty page even if total_count claims more", function()
+      local client = Client.new(CFG)
+      local n = 0
+      client.request = function(_, _, cb)
+        n = n + 1
+        cb({ ok = true, status = 200, body = { issues = {}, total_count = 999 } })
+      end
+      local result
+      client:get_all("/issues.json", nil, "issues", function(r)
+        result = r
+      end)
+      assert.equals(1, n)
+      assert.equals(0, #result.items)
+    end)
+
+    it("propagates an error from a later page", function()
+      local client = Client.new(CFG)
+      local n = 0
+      client.request = function(_, _, cb)
+        n = n + 1
+        if n == 1 then
+          cb({ ok = true, status = 200, body = { issues = { { id = 1 } }, total_count = 3 } })
+        else
+          cb({ ok = false, status = 403, error = "forbidden" })
+        end
+      end
+      local result
+      client:get_all("/issues.json", nil, "issues", function(r)
+        result = r
+      end)
+      assert.is_false(result.ok)
+      assert.equals("forbidden", result.error)
+    end)
+
+    it("does not mutate the caller's query table", function()
+      local query = { project_id = "p" }
+      paged_client(3, 2, {}):get_all("/issues.json", query, "issues", function() end)
+      assert.same({ project_id = "p" }, query)
+    end)
   end)
 end)
