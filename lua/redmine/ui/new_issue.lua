@@ -24,8 +24,15 @@ local compose = require("redmine.ui.compose")
 local M = {}
 
 local function open_compose(project, tracker, subject, priority, assignee)
+  -- Two drafts can share a project and subject.
+  local name = "redmine://new-issue/" .. project.id .. "/" .. bufname.sanitize(subject)
+  local unique, n = name, 1
+  while vim.fn.bufexists(unique) == 1 do
+    n = n + 1
+    unique = name .. "-" .. n
+  end
   local buf = vim.api.nvim_create_buf(true, false)
-  vim.api.nvim_buf_set_name(buf, "redmine://new-issue/" .. project.id .. "/" .. bufname.sanitize(subject))
+  vim.api.nvim_buf_set_name(buf, unique)
   vim.b[buf].redmine_kind = "new_issue"
   vim.bo[buf].buftype = "acwrite"
   vim.bo[buf].filetype = "redmine-new-issue"
@@ -90,6 +97,8 @@ local function open_compose(project, tracker, subject, priority, assignee)
 
   vim.api.nvim_set_current_buf(buf)
 end
+
+M._open_compose = open_compose
 
 local function pick_assignee(client, project, tracker, subject, priority, on_back)
   projects_api.assignable_users(client, project.id, function(result)
