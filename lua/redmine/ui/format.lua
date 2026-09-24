@@ -171,6 +171,8 @@ local warned_unknown_columns = {}
 --- it (currently: priority text colored by config.priority_highlights).
 --- Returns (line: string, highlights: { {{start_col, end_col}, hl_group} }).
 --- opts.updated: mark with the "updated" indicator (watched issues view).
+--- opts.draft_ids: drafts.list_issue_ids(), passed in by lists so the
+--- drafts directory is read once, not once per row.
 function M.issue_entry(issue, opts)
   opts = opts or {}
 
@@ -241,7 +243,7 @@ function M.issue_entry(issue, opts)
   if issue.__updated or opts.updated then
     marker(config.get().updated_indicator, "RedmineUpdated")
   end
-  if drafts.list_issue_ids()[tostring(issue.id)] then
+  if (opts.draft_ids or drafts.list_issue_ids())[tostring(issue.id)] then
     marker(config.get().draft_indicator, "RedmineDraft")
   end
 

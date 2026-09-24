@@ -214,3 +214,31 @@ describe("redmine.ui.picker.pick_issues", function()
     assert.equals(toggle, seen[3].close_mappings.c)
   end)
 end)
+
+describe("redmine.ui.picker.pick_issues drafts", function()
+  it("marks issues with drafts, reading the drafts directory once per list", function()
+    local drafts = require("redmine.storage.drafts")
+    local orig = { list = drafts.list_issue_ids, pick = picker.pick }
+    local scans = 0
+    drafts.list_issue_ids = function()
+      scans = scans + 1
+      return { ["2"] = true }
+    end
+    local lines = {}
+    picker.pick = function(items, opts)
+      for _, item in ipairs(items) do
+        table.insert(lines, (opts.format_entry(item)))
+      end
+    end
+    local issues = {}
+    for i = 1, 50 do
+      issues[i] = { id = i, subject = "Issue " .. i, status = { name = "New" } }
+    end
+    picker.pick_issues(issues, {})
+    drafts.list_issue_ids, picker.pick = orig.list, orig.pick
+
+    assert.equals(1, scans)
+    assert.truthy(lines[2]:find("[draft]", 1, true))
+    assert.is_nil(lines[1]:find("[draft]", 1, true))
+  end)
+end)

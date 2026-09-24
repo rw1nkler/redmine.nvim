@@ -8,6 +8,7 @@ local config = require("redmine.config")
 local format = require("redmine.ui.format")
 local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
+local drafts = require("redmine.storage.drafts")
 
 local M = {}
 
@@ -234,6 +235,7 @@ end
 --- }
 function M.pick_issues(issues, opts)
   opts = opts or {}
+  local row_opts = vim.tbl_extend("force", opts, { draft_ids = drafts.list_issue_ids() })
 
   local function open_sort_menu()
     M.pick(format.SORT_FIELDS, {
@@ -254,10 +256,10 @@ function M.pick_issues(issues, opts)
     prompt = opts.prompt or "Redmine Issues",
     empty_message = "Redmine: no matching issues",
     format_item = function(issue)
-      return format.issue_line(issue, opts)
+      return format.issue_line(issue, row_opts)
     end,
     format_entry = function(issue)
-      return format.issue_entry(issue, opts)
+      return format.issue_entry(issue, row_opts)
     end,
     ordinal = function(issue)
       return string.format("#%s %s", issue.id, issue.subject or "")
@@ -408,8 +410,9 @@ function M.live_search_issues(opts)
   local actions = require("telescope.actions")
   local action_state = require("telescope.actions.state")
 
+  local row_opts = vim.tbl_extend("force", opts, { draft_ids = drafts.list_issue_ids() })
   local entry_maker = function(issue)
-    local line, highlights = format.issue_entry(issue, opts)
+    local line, highlights = format.issue_entry(issue, row_opts)
     return {
       value = issue,
       display = function(_entry)
