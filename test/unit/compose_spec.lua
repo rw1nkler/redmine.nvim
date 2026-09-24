@@ -42,3 +42,53 @@ describe("redmine.ui.compose.strip_template", function()
     assert.same({ "# h", compose.SCISSORS, "", "x", "" }, lines)
   end)
 end)
+
+describe("redmine.ui.compose q", function()
+  local orig_confirm, asked, answer
+
+  before_each(function()
+    asked, answer = 0, 2
+    orig_confirm = vim.fn.confirm
+    vim.fn.confirm = function()
+      asked = asked + 1
+      return answer
+    end
+  end)
+
+  after_each(function()
+    vim.fn.confirm = orig_confirm
+    vim.cmd("silent! %bwipeout!")
+  end)
+
+  local function compose_buffer()
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.bo[buf].buftype = "acwrite"
+    vim.api.nvim_set_current_buf(buf)
+    compose.map_standard_keys(buf, "save")
+    return buf
+  end
+
+  local function press_q()
+    vim.fn.maparg("q", "n", false, true).callback()
+  end
+
+  it("keeps unsaved text unless discarding is confirmed", function()
+    local buf = compose_buffer()
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "half-written note" })
+
+    press_q()
+    assert.is_true(vim.api.nvim_buf_is_valid(buf))
+    assert.same({ "half-written note" }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+
+    answer = 1
+    press_q()
+    assert.is_false(vim.api.nvim_buf_is_valid(buf))
+  end)
+
+  it("closes right away when there is nothing unsaved", function()
+    local buf = compose_buffer()
+    press_q()
+    assert.equals(0, asked)
+    assert.is_false(vim.api.nvim_buf_is_valid(buf))
+  end)
+end)

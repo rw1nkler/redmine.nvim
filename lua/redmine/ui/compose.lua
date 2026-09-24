@@ -29,8 +29,8 @@ function M.strip_template(lines)
 end
 
 --- Wire up the keymaps every compose buffer shares: <C-s> triggers the
---- buffer's own BufWriteCmd, q discards and closes, plus the standard
---- hints. `save_desc` is the buffer-specific description shown for <C-s>
+--- buffer's own BufWriteCmd, q closes (asking first if there's unsaved
+--- text), plus the standard hints. `save_desc` is the buffer-specific description shown for <C-s>
 --- (e.g. "Redmine: save draft").
 function M.map_standard_keys(buf, save_desc)
   vim.keymap.set("n", "<C-s>", function()
@@ -38,6 +38,9 @@ function M.map_standard_keys(buf, save_desc)
   end, { buffer = buf, silent = true, desc = save_desc })
 
   vim.keymap.set("n", "q", function()
+    if vim.bo[buf].modified and vim.fn.confirm("Discard unsaved text and close?", "&Discard\n&Cancel", 2) ~= 1 then
+      return
+    end
     vim.api.nvim_buf_delete(buf, { force = true })
   end, { buffer = buf, silent = true, desc = "Redmine: close" })
 

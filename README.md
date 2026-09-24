@@ -228,11 +228,11 @@ Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
 
 Opened via `n`, `e`, `D` above, or `:RedmineDraft`.
 
-| Key     | Action     |
-| ------- | ---------- |
-| `<C-s>` | Save       |
-| `S`     | Send draft |
-| `q`     | Close      |
+| Key     | Action                                     |
+| ------- | ------------------------------------------ |
+| `<C-s>` | Save                                       |
+| `S`     | Send draft                                 |
+| `q`     | Close (asks first if there's unsaved text) |
 
 Press `?` in any redmine.nvim buffer to show which-key hints when
 [which-key.nvim](https://github.com/folke/which-key.nvim) is installed.

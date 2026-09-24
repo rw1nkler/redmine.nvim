@@ -273,7 +273,7 @@ Draft, journal-edit, and description-edit buffers (opened via `n`, `e`,
 `D` above, or |:RedmineDraft|): >
     <C-s>  Save
     S      Send draft
-    q      Close
+    q      Close (asks first if there's unsaved text)
 <
 Press `?` in any redmine.nvim buffer to show which-key hints when
 which-key.nvim is installed.
