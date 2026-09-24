@@ -4,7 +4,11 @@
 # (`luarocks install luacov`) on LUA_PATH.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLENARY_DIR="$(find "$HOME/.local/share/nvim/site/pack" -maxdepth 3 -type d -name plenary.nvim | head -n1)"
+PLENARY_DIR="$(find "$HOME/.local/share/nvim/site/pack" -maxdepth 3 -type d -name plenary.nvim 2>/dev/null | head -n1 || true)"
+if [[ -z "$PLENARY_DIR" ]]; then
+  echo "plenary.nvim not found under ~/.local/share/nvim/site/pack (see README: Unit tests)" >&2
+  exit 1
+fi
 
 cd "$ROOT"
 # Tests must not depend on your Redmine credentials or time zone.

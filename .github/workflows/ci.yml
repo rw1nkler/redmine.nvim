@@ -26,8 +26,10 @@ jobs:
       - name: Install luacov and plenary.nvim
         run: |
           luarocks install luacov
-          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim \
-            "$HOME/.local/share/nvim/site/pack/vendor/start/plenary.nvim"
+          # Pinned: the tests use plenary's busted API.
+          PLENARY="$HOME/.local/share/nvim/site/pack/vendor/start/plenary.nvim"
+          git clone -q --filter=blob:none https://github.com/nvim-lua/plenary.nvim "$PLENARY"
+          git -C "$PLENARY" checkout -q 74b06c6c75e4eeb3108ec01852001636d85a932b
 
       - name: Install Neovim v0.10.4 and stable
         run: |
