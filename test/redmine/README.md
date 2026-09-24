@@ -1,6 +1,6 @@
-# Local Redmine 6.1.4 test environment
+# Local Redmine test environment
 
-Disposable, containerized Redmine 6.1.4 instance used for developing and
+Disposable, containerized Redmine instance used for developing and
 testing redmine.nvim. Redmine remains the source of truth for all issue
 data; nothing here is meant to be persisted or reused outside this
 directory.
@@ -16,12 +16,15 @@ directory.
 ./scripts/setup.sh
 ```
 
+It runs Redmine 6.1.4 by default; set `REDMINE_IMAGE` for another version,
+e.g. `REDMINE_IMAGE=redmine:latest ./scripts/reset.sh` (CI tests 4.2 to latest).
+
 This will:
 
 1. Create `test/redmine/.env` with local-only disposable credentials (first
    run only; not committed).
 2. Generate the nginx Basic Auth credential file (`nginx/htpasswd`).
-3. Start Postgres, Redmine 6.1.4, and an nginx proxy that adds HTTP Basic
+3. Start Postgres, Redmine, and an nginx proxy that adds HTTP Basic
    auth in front of it, to exercise the plugin's optional Basic auth on top
    of the API key.
 4. Wait for Redmine to become healthy.

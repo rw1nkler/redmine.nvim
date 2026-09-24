@@ -52,11 +52,18 @@ jobs:
             luacov.report.out
             luacov.report.html
 
-  # Against a real Redmine 6.1.4 (test/redmine/). Runs on the runner itself,
-  # not in debian:trixie, since it needs Docker.
+  # Against every Redmine version README.md lists as tested, plus the newest
+  # release (test/redmine/). Runs on the runner itself, not in
+  # debian:trixie, since it needs Docker.
   integration:
-    name: integration (Redmine 6.1.4)
+    name: integration (${{ matrix.redmine }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        redmine: ["redmine:4.2", "redmine:5.0", "redmine:5.1", "redmine:6.0", "redmine:6.1.4", "redmine:7.0", "redmine:latest"]
+    env:
+      REDMINE_IMAGE: ${{ matrix.redmine }}
     steps:
       - uses: actions/checkout@v4
 

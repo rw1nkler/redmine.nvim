@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Start the local Redmine 6.1.4 test environment and seed deterministic data.
+# Start the local Redmine test environment and seed deterministic data.
+# REDMINE_IMAGE picks the Redmine image (default redmine:6.1.4).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -45,4 +46,4 @@ fi
 
 "$SCRIPT_DIR/seed.sh"
 
-echo "Local Redmine 6.1.4 test environment is up at http://localhost:${REDMINE_PORT:-3000}"
+echo "Local ${REDMINE_IMAGE:-redmine:6.1.4} test environment is up at http://localhost:${REDMINE_PORT:-3000}"

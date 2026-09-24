@@ -102,7 +102,19 @@ if created.ok then
   if got.ok then
     check("its description isn't the truthy vim.NIL", got.issue.description ~= vim.NIL)
     check("issue buffer for it", pcall(issue_ui._render, got.issue, {}))
-    check("allowed_statuses is returned", type(got.issue.allowed_statuses) == "table")
+    -- The workflow's transitions where Redmine reports them (5.0+), else
+    -- every status.
+    local picker = require("redmine.ui.picker")
+    local pick, offered = picker.pick, nil
+    picker.pick = function(items)
+      offered = items
+    end
+    require("redmine.ui.status").pick_status(created.issue.id, function() end)
+    vim.wait(30000, function()
+      return offered ~= nil
+    end)
+    picker.pick = pick
+    check("the status picker offers statuses", offered and #offered > 0, vim.inspect(offered))
   end
 end
 
