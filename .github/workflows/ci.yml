@@ -9,10 +9,10 @@ env:
   DEBIAN_FRONTEND: noninteractive
 
 jobs:
-  # luacheck, the unit tests on the oldest supported Neovim, and the unit
-  # tests under coverage on stable.
+  # The unit tests on the oldest supported Neovim, and under coverage on
+  # stable.
   test:
-    name: lint, unit tests, coverage
+    name: unit tests, coverage
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
@@ -23,9 +23,8 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Install luacheck, luacov and plenary.nvim
+      - name: Install luacov and plenary.nvim
         run: |
-          luarocks install luacheck
           luarocks install luacov
           git clone --depth 1 https://github.com/nvim-lua/plenary.nvim \
             "$HOME/.local/share/nvim/site/pack/vendor/start/plenary.nvim"
@@ -37,9 +36,6 @@ jobs:
             mkdir -p "/opt/nvim-$v"
             tar xzf /tmp/nvim.tar.gz -C "/opt/nvim-$v" --strip-components=1
           done
-
-      - name: luacheck
-        run: luacheck lua plugin test/unit
 
       - name: Unit tests (Neovim v0.10.4)
         run: PATH="/opt/nvim-v0.10.4/bin:$PATH" ./test/run_unit_tests.sh

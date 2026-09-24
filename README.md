@@ -1,6 +1,7 @@
 # redmine.nvim
 
 [![CI](https://github.com/rw1nkler/redmine.nvim/actions/workflows/ci.yml/badge.svg)](https://github.com/rw1nkler/redmine.nvim/actions/workflows/ci.yml)
+[![Lint](https://github.com/rw1nkler/redmine.nvim/actions/workflows/lint.yml/badge.svg)](https://github.com/rw1nkler/redmine.nvim/actions/workflows/lint.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 A lightweight Neovim client for Redmine. Redmine is always the source of
