@@ -15,8 +15,7 @@ Run `:checkhealth redmine` to check your setup.
 * Neovim 0.10+
 * `curl`
 * Redmine 4.2 or newer with the REST API enabled (tested with 4.2, 5.0,
-  5.1, 6.0, 6.1 and 7.0). On 4.2 the status picker offers every status,
-  since Redmine doesn't say which transitions the workflow allows.
+  5.1, 6.0, 6.1 and 7.0).
 * Optional: [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
   for a richer picker
 * Optional: [which-key.nvim](https://github.com/folke/which-key.nvim) for `?`
