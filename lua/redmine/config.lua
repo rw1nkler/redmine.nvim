@@ -2,9 +2,11 @@ local M = {}
 
 local defaults = {
   url = nil,
+  api_key = nil,
+  -- Optional HTTP Basic auth, for a proxy or web server in front of
+  -- Redmine that asks for it. Set both or neither.
   user = nil,
   password = nil,
-  api_key = nil,
 
   -- Safer alternative to the literal url/user/password/api_key above: a
   -- shell command whose trimmed stdout is used as the value (e.g. a
@@ -242,28 +244,46 @@ function M.resolve()
   -- is_configured() only checks that a source exists for each field; the
   -- source can still come up empty (a credentials_cmd JSON without that
   -- key, a *_cmd that prints nothing).
-  for _, field in ipairs({ "url", "user", "password", "api_key" }) do
+  for _, field in ipairs({ "url", "api_key" }) do
     if type(merged[field]) ~= "string" or merged[field] == "" then
       local hint = merged.credentials_cmd and (' (is "' .. field .. '" in credentials_cmd\'s JSON?)') or ""
       return nil, "redmine: " .. field .. " resolved to an empty value" .. hint
     end
   end
+
+  -- HTTP Basic auth is optional, but needs both halves.
+  for _, field in ipairs({ "user", "password" }) do
+    if type(merged[field]) ~= "string" or merged[field] == "" then
+      merged[field] = nil
+    end
+  end
+  if (merged.user == nil) ~= (merged.password == nil) then
+    local only = merged.user and "user" or "password"
+    return nil, "redmine: HTTP Basic auth needs both user and password (got only " .. only .. ")"
+  end
   return merged, nil
 end
 
---- Whether enough is configured to attempt a connection: a literal value,
---- a *_cmd hook, or credentials_cmd for each of url/user/password/
---- api_key. Never runs a hook itself (that only happens in
+-- Whether `field` has a source: a literal value, its *_cmd, or
+-- credentials_cmd. Never runs a hook.
+local function has_source(o, field)
+  return o[field] ~= nil or o[field .. "_cmd"] ~= nil or o.credentials_cmd ~= nil
+end
+
+--- Whether enough is configured to attempt a connection: a source for
+--- url and api_key (user/password, for HTTP Basic auth, are optional).
+--- Never runs a hook itself (that only happens in
 --- M.resolve()/M.resolve_url(), when actually needed), so this is cheap
 --- and side-effect-free to call anywhere.
 function M.is_configured()
   local o = M.get()
-  local has_shared = o.credentials_cmd ~= nil
-  local has_url = o.url ~= nil or o.url_cmd ~= nil or has_shared
-  local has_user = o.user ~= nil or o.user_cmd ~= nil or has_shared
-  local has_password = o.password ~= nil or o.password_cmd ~= nil or has_shared
-  local has_api_key = o.api_key ~= nil or o.api_key_cmd ~= nil or has_shared
-  return has_url and has_user and has_password and has_api_key
+  return has_source(o, "url") and has_source(o, "api_key")
+end
+
+--- Whether HTTP Basic auth is configured (a source for user or password).
+function M.uses_basic_auth()
+  local o = M.get()
+  return o.user ~= nil or o.user_cmd ~= nil or o.password ~= nil or o.password_cmd ~= nil
 end
 
 function M.state_dir()

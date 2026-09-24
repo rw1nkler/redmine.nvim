@@ -34,13 +34,20 @@ end
 
 local function check_configuration()
   if config.is_configured() then
-    vim.health.ok("url/user/password/api_key are all configured (via setup(), env vars, or *_cmd hooks)")
+    vim.health.ok("url and api_key are configured (via setup(), env vars, or *_cmd hooks)")
   else
     vim.health.warn(
       "not fully configured yet",
-      "set REDMINE_URL/REDMINE_USER/REDMINE_PASSWORD/REDMINE_API_KEY (or their _CMD equivalents),"
+      "set REDMINE_URL and REDMINE_API_KEY (or their _CMD equivalents),"
         .. " or call require('redmine').setup{...} -- see :help redmine-configuration"
     )
+  end
+  if config.uses_basic_auth() then
+    vim.health.info("HTTP Basic auth: on (user/password are sent too)")
+  elseif config.get().credentials_cmd then
+    vim.health.info("HTTP Basic auth: on only if credentials_cmd prints user and password")
+  else
+    vim.health.info("HTTP Basic auth: off (only needed if a proxy in front of Redmine asks for it)")
   end
 end
 

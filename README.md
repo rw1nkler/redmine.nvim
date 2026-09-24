@@ -66,12 +66,11 @@ require("redmine").setup({})
 
 ## Configuration
 
-Environment variables are enough to get started:
+Two settings are required: your Redmine URL and API key (My account ->
+API access key). Environment variables are enough to get started:
 
 ```sh
 REDMINE_URL=https://redmine.example.com
-REDMINE_USER=yourname
-REDMINE_PASSWORD=yourpassword
 REDMINE_API_KEY=your-api-key
 ```
 
@@ -80,8 +79,6 @@ Or configure directly in Lua:
 ```lua
 require("redmine").setup({
   url = "https://redmine.example.com",
-  user = "yourname",
-  password = "yourpassword",
   api_key = "your-api-key",
 
   http_timeout = 15,
@@ -103,21 +100,32 @@ shows plain text). Override highlight groups like `RedmineStatusOpen` /
 For credentials as something other than a literal value (a password
 manager, the OS keychain, ...), see Credentials below.
 
+### HTTP Basic auth (optional)
+
+Only if a proxy or web server in front of Redmine asks for a login. Set
+both, and they are sent along with the API key:
+
+```sh
+REDMINE_USER=yourname
+REDMINE_PASSWORD=yourpassword
+```
+
+The `setup()` options are `user` and `password`.
+
 ## Credentials
 
-Every credential field (`url`, `user`, `password`, `api_key`) has a `_CMD`
+Every credential field (`url`, `api_key`, and the optional `user`,
+`password`) has a `_CMD`
 variant whose trimmed stdout is used instead of a literal value -- run once
 per session and cached in memory, never logged or written to disk:
 
 ```sh
 REDMINE_URL_CMD=pass show redmine/url
-REDMINE_USER=yourname
-REDMINE_PASSWORD_CMD=pass show redmine/password
 REDMINE_API_KEY_CMD=security find-generic-password -s redmine -w
 ```
 
-The equivalent `setup()` options are `url_cmd`, `user_cmd`, `password_cmd`,
-and `api_key_cmd`. A literal value always takes precedence over its `_CMD`
+The equivalent `setup()` options are `url_cmd`, `api_key_cmd`, `user_cmd`,
+and `password_cmd`. A literal value always takes precedence over its `_CMD`
 counterpart.
 
 For a secret-store CLI that's slow to start (e.g. `bw`), `REDMINE_CREDENTIALS_CMD`

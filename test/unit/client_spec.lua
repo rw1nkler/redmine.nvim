@@ -46,12 +46,18 @@ local function arg_after(args, flag)
 end
 
 describe("redmine.api.client", function()
-  it("requires url/user/password/api_key", function()
+  it("requires url and api_key, and user with password or neither", function()
     assert.has_error(function()
       Client.new({})
     end)
     assert.has_error(function()
       Client.new({ url = "http://x" })
+    end)
+    assert.has_error(function()
+      Client.new({ url = "http://x", api_key = "k", user = "dev" })
+    end)
+    assert.has_no.errors(function()
+      Client.new({ url = "http://x", api_key = "k" })
     end)
   end)
 
@@ -176,6 +182,15 @@ describe("redmine.api.client", function()
       local out = vim.system({ "curl", "-s", "-K", "-", "--libcurl", "-", "--max-time", "2", "http://127.0.0.1:9/" },
         { stdin = sys_opts.stdin, text = true }):wait().stdout
       assert.truthy(out:find([[CURLOPT_USERPWD, "al\"ice:pa\\ss:w\"rd"]], 1, true), out)
+      assert.truthy(out:find([["X-Redmine-API-Key: k3y"]], 1, true), out)
+    end)
+
+    it("sends HTTP Basic auth only when user and password are set", function()
+      local cfg = { url = "http://127.0.0.1:9", api_key = "k3y" }
+      local _, _, sys_opts = request({ path = "/x" }, curl_ok("{}", 200), cfg)
+      local out = vim.system({ "curl", "-s", "-K", "-", "--libcurl", "-", "--max-time", "2", "http://127.0.0.1:9/" },
+        { stdin = sys_opts.stdin, text = true }):wait().stdout
+      assert.is_nil(out:find("CURLOPT_USERPWD", 1, true), out)
       assert.truthy(out:find([["X-Redmine-API-Key: k3y"]], 1, true), out)
     end)
 

@@ -34,9 +34,8 @@ function M.get_client()
   end
   if not config.is_configured() then
     return nil,
-      "redmine.nvim is not configured. Set REDMINE_URL, REDMINE_USER, "
-        .. "REDMINE_PASSWORD, REDMINE_API_KEY (or their _CMD equivalents), "
-        .. "or call require('redmine').setup{}."
+      "redmine.nvim is not configured. Set REDMINE_URL and REDMINE_API_KEY "
+        .. "(or their _CMD equivalents), or call require('redmine').setup{}."
   end
   local cfg, err = config.resolve()
   if not cfg then

@@ -1,7 +1,8 @@
 -- Thin, isolated async HTTP client for the Redmine REST API.
 --
--- Uses `curl` so we can reuse the exact auth combination already verified
--- against the user's production Redmine (HTTP Basic Auth + X-Redmine-API-Key).
+-- Uses `curl`. Authenticates with the X-Redmine-API-Key header, plus HTTP
+-- Basic auth when user/password are configured (for a proxy in front of
+-- Redmine).
 -- All requests run through vim.system(), which is non-blocking.
 --
 -- Never logs credentials, API keys, or Authorization headers, and never
@@ -24,8 +25,8 @@ end
 
 function Client.new(cfg)
   assert(cfg and cfg.url, "redmine: missing url")
-  assert(cfg.user and cfg.password, "redmine: missing HTTP Basic Auth credentials")
   assert(cfg.api_key, "redmine: missing API key")
+  assert((cfg.user == nil) == (cfg.password == nil), "redmine: HTTP Basic auth needs both user and password")
 
   local self = setmetatable({}, Client)
   self.url = (cfg.url:gsub("/+$", ""))
@@ -105,8 +106,10 @@ function Client:request(opts, callback)
 
   table.insert(args, url)
 
-  local config = "user = " .. curl_config_value(self.user .. ":" .. self.password) .. "\n"
-    .. "header = " .. curl_config_value("X-Redmine-API-Key: " .. self.api_key) .. "\n"
+  local config = "header = " .. curl_config_value("X-Redmine-API-Key: " .. self.api_key) .. "\n"
+  if self.user then
+    config = config .. "user = " .. curl_config_value(self.user .. ":" .. self.password) .. "\n"
+  end
   if opts.body ~= nil then
     config = config .. "data-binary = " .. curl_config_value(vim.json.encode(opts.body)) .. "\n"
   end
