@@ -22,6 +22,16 @@ describe("redmine.storage", function()
   end)
 
   describe("drafts", function()
+    it("are readable by their owner only", function()
+      drafts.save(5, "unpublished note")
+      local function mode(p)
+        return string.format("%o", vim.loop.fs_stat(p).mode % 512)
+      end
+      assert.equals("700", mode(config.drafts_dir()))
+      local file = vim.fn.glob(config.drafts_dir() .. "/*", false, true)[1]
+      assert.equals("600", mode(file))
+    end)
+
     it("save/load/exists/delete round-trip", function()
       assert.is_false(drafts.exists(1234))
       drafts.save(1234, "hello world")

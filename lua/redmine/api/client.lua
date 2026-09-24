@@ -90,6 +90,7 @@ function Client:request(opts, callback)
 
   local args = {
     "curl",
+    "-q", -- must come first: ignore ~/.curlrc (e.g. `verbose` would print the auth header)
     "-s",
     "-S",
     "--max-time",

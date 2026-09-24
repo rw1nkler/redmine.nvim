@@ -6,13 +6,16 @@ local M = {}
 --- Write `content` to `path` atomically: write to a sibling temp file then
 --- rename over the target. Rename is atomic on the same filesystem, so
 --- concurrent readers (including other Nvim instances) never observe a
---- partially-written file.
+--- partially-written file. Only the owner can read it (drafts can hold
+--- unpublished notes).
 function M.write_atomic(path, content)
-  vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
+  local dir = vim.fn.fnamemodify(path, ":h")
+  vim.fn.mkdir(dir, "p", tonumber("700", 8))
+  vim.loop.fs_chmod(dir, tonumber("700", 8))
   local tmp = path .. ".tmp." .. vim.loop.getpid() .. "." .. math.random(1, 1e9)
-  local fd = assert(io.open(tmp, "w"))
-  fd:write(content)
-  fd:close()
+  local fd = assert(vim.loop.fs_open(tmp, "w", tonumber("600", 8)))
+  assert(vim.loop.fs_write(fd, content))
+  vim.loop.fs_close(fd)
   local ok, err = os.rename(tmp, path)
   if not ok then
     os.remove(tmp)

@@ -185,6 +185,18 @@ describe("redmine.api.client", function()
       assert.truthy(out:find([["X-Redmine-API-Key: k3y"]], 1, true), out)
     end)
 
+    it("ignores the user's ~/.curlrc (which could log the auth header)", function()
+      local home = vim.fn.tempname()
+      vim.fn.mkdir(home, "p")
+      vim.fn.writefile({ 'header = "X-From-Curlrc: 1"' }, home .. "/.curlrc")
+      local _, args, sys_opts = request({ path = "/x" }, curl_ok("{}", 200), { url = "http://127.0.0.1:9", api_key = "k" })
+      local cmd = vim.list_extend(vim.list_slice(args, 1, #args - 1), { "--libcurl", "-", "http://127.0.0.1:9/" })
+      local out = vim.system(cmd, { stdin = sys_opts.stdin, text = true, env = { HOME = home, CURL_HOME = home } }):wait().stdout
+      vim.fn.delete(home, "rf")
+      assert.truthy(out:find("X-Redmine-API-Key", 1, true), out)
+      assert.is_nil(out:find("X-From-Curlrc", 1, true), out)
+    end)
+
     it("sends HTTP Basic auth only when user and password are set", function()
       local cfg = { url = "http://127.0.0.1:9", api_key = "k3y" }
       local _, _, sys_opts = request({ path = "/x" }, curl_ok("{}", 200), cfg)
