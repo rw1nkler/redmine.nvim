@@ -337,7 +337,7 @@ Development                                            *redmine-development*
 
 Integration test environment ~
 
-`test/redmine/` contains a disposable Redmine 6.1.4 + PostgreSQL test
+`test/redmine/` contains a disposable Redmine + PostgreSQL test
 stack. See `test/redmine/README.md` for details. >sh
     ./test/redmine/scripts/setup.sh
     ./test/redmine/scripts/test-api.sh

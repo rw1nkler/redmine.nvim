@@ -293,7 +293,7 @@ require("redmine").setup({ debug = true })
 
 ### Integration test environment
 
-`test/redmine/` contains a disposable Redmine 6.1.4 + PostgreSQL test stack.
+`test/redmine/` contains a disposable Redmine + PostgreSQL test stack.
 See `test/redmine/README.md` for details.
 
 ```sh
