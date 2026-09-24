@@ -82,7 +82,7 @@ require("redmine").setup({
   api_key = "your-api-key",
 
   http_timeout = 15,
-  refresh_interval = 300, -- 0 disables watched-issue checks
+  refresh_interval = 300, -- watched-issue checks, after setup() or a first command; 0 disables
   picker = "auto",       -- "auto", "telescope", or "native"
   preview = false,
   desktop_notifications = false,

@@ -20,9 +20,7 @@ function M.setup(opts)
     refresh_timer:close()
     refresh_timer = nil
   end
-  if cfg.refresh_interval and cfg.refresh_interval > 0 then
-    M.start_watch_timer(cfg.refresh_interval)
-  end
+  M.start_watch_timer()
 end
 
 --- Returns a shared API client, or nil + an error message if the plugin is
@@ -45,12 +43,13 @@ function M.get_client()
   return client
 end
 
---- Start (or restart) the single shared watch-check timer. Never creates
---- more than one timer per Nvim instance.
-function M.start_watch_timer(interval_seconds)
-  if refresh_timer then
-    refresh_timer:stop()
-    refresh_timer:close()
+--- Start the watch-check timer unless it's running or refresh_interval is
+--- 0. Called by setup() and on first use of a command, so a Neovim that
+--- never touches Redmine (a git commit editor, say) never polls it.
+function M.start_watch_timer()
+  local interval_seconds = config.get().refresh_interval
+  if refresh_timer or not interval_seconds or interval_seconds <= 0 then
+    return
   end
   refresh_timer = vim.loop.new_timer()
   refresh_timer:start(
@@ -63,6 +62,10 @@ function M.start_watch_timer(interval_seconds)
       end
     end)
   )
+end
+
+function M.watch_timer_running()
+  return refresh_timer ~= nil
 end
 
 return M

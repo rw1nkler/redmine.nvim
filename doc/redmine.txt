@@ -78,7 +78,7 @@ Or configure directly in Lua: >lua
       password = nil,
 
       http_timeout = 15,
-      refresh_interval = 300, -- 0 disables watched-issue checks
+      refresh_interval = 300, -- watched-issue checks, after setup() or a first command; 0 disables
       updated_indicator = "🔔",
       updated_indicator_fallback = "!", -- used when emoji rendering is unavailable
       draft_indicator = "[draft]",

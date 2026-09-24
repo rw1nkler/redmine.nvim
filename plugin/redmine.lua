@@ -11,5 +11,32 @@ vim.api.nvim_create_autocmd("ColorScheme", {
     require("redmine.ui.highlights").setup()
   end,
 })
-require("redmine.commands").register()
-require("redmine").setup({})
+
+-- Command -> function in redmine.commands, loaded on first use.
+local commands = {
+  Redmine = "main",
+  RedmineMyIssues = "my_issues",
+  RedmineWatched = "watched",
+  RedmineProject = "project",
+  RedmineProjectOpen = "project_open",
+  RedmineSearch = "search",
+  RedmineAssignedTo = "assigned_to",
+  RedmineRecent = "recent",
+  RedmineRefresh = "refresh",
+  RedmineDraft = "draft",
+  RedmineSendDraft = "send_draft",
+  RedmineWatch = "watch",
+  RedmineUnwatch = "unwatch",
+  RedmineCapabilities = "capabilities",
+  RedmineOpenInBrowser = "open_in_browser",
+  RedmineNewIssue = "new_issue",
+  RedmineFromBranch = "from_branch",
+  RedmineDebug = "debug_toggle",
+  RedmineLog = "log",
+}
+for name, fn in pairs(commands) do
+  vim.api.nvim_create_user_command(name, function()
+    require("redmine").start_watch_timer()
+    require("redmine.commands")[fn]()
+  end, {})
+end
