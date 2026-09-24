@@ -480,8 +480,7 @@ function M.live_search_issues(opts)
 end
 
 --- Two-step grouped picker: choose a group, then choose an issue within it.
---- Both steps go through Telescope. Kept intentionally simple (per the
---- implementation plan) rather than building a custom hierarchical widget.
+--- Both steps go through Telescope; deliberately not a custom tree widget.
 --- opts.on_back, if given, is wired to the *category list* step (so "-"
 --- there returns to whatever opened the grouped picker, e.g. a "Group
 --- by?" choice); the issues-within-a-category step's "-" always goes back

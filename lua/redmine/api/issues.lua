@@ -19,9 +19,8 @@ function M.list(client, filters, callback)
   end)
 end
 
---- Fetch *all* pages of issues matching filters. Only used where the plan
---- explicitly calls for the full result set (e.g. :RedmineProjectOpen).
---- The result is never persisted locally.
+--- Fetch *all* pages of issues matching filters, for views that need the
+--- full result set (e.g. :RedmineProjectOpen). Never persisted locally.
 function M.list_all(client, filters, callback)
   client:get_all("/issues.json", filters, "issues", function(result)
     if not result.ok then

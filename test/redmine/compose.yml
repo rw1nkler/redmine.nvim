@@ -35,8 +35,8 @@ services:
       timeout: 5s
       retries: 40
 
-  # Front-end HTTP Basic Auth layer in front of Redmine, matching the
-  # production authentication path (Basic Auth + Redmine API key).
+  # HTTP Basic auth in front of Redmine, to test the plugin's optional
+  # Basic auth on top of the API key.
   proxy:
     image: nginx:1.27-alpine
     restart: unless-stopped

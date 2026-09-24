@@ -205,37 +205,37 @@ local function project_submenu(project, on_back)
     end,
     on_back = on_back,
     on_select = function(choice)
-    with_client(function(client)
-      if choice == "My open issues" then
-        issues_api.list_all(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", sort = "updated_on:desc" }, function(result)
-          if not result.ok then
-            vim.notify("Redmine: failed to fetch your issues in " .. project.name, vim.log.levels.ERROR)
-            return
-          end
-          show_issues(result.issues, project.name .. " \u{2014} My Open Issues", back_to_submenu)
-        end)
-      elseif choice == "All open issues" then
-        M.project_open(project, back_to_submenu)
-      elseif choice == "Recently updated" then
-        issues_api.list(client, { project_id = project.id, status_id = "*", sort = "updated_on:desc", limit = 50 }, function(result)
-          if not result.ok then
-            vim.notify("Redmine: failed to fetch recent issues in " .. project.name, vim.log.levels.ERROR)
-            return
-          end
-          show_issues(result.issues, project.name .. " \u{2014} Recently Updated", back_to_submenu)
-        end)
-      elseif choice == "Search" then
-        picker.live_search_issues({
-          prompt = project.name .. " \u{2014} Search",
-          project_id = project.id,
-          on_select = open_issue,
-          on_watch_toggle = function(issue)
-            watched.toggle(issue.id)
-          end,
-          on_back = back_to_submenu,
-        })
-      end
-    end)
+      with_client(function(client)
+        if choice == "My open issues" then
+          issues_api.list_all(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", sort = "updated_on:desc" }, function(result)
+            if not result.ok then
+              vim.notify("Redmine: failed to fetch your issues in " .. project.name, vim.log.levels.ERROR)
+              return
+            end
+            show_issues(result.issues, project.name .. " \u{2014} My Open Issues", back_to_submenu)
+          end)
+        elseif choice == "All open issues" then
+          M.project_open(project, back_to_submenu)
+        elseif choice == "Recently updated" then
+          issues_api.list(client, { project_id = project.id, status_id = "*", sort = "updated_on:desc", limit = 50 }, function(result)
+            if not result.ok then
+              vim.notify("Redmine: failed to fetch recent issues in " .. project.name, vim.log.levels.ERROR)
+              return
+            end
+            show_issues(result.issues, project.name .. " \u{2014} Recently Updated", back_to_submenu)
+          end)
+        elseif choice == "Search" then
+          picker.live_search_issues({
+            prompt = project.name .. " \u{2014} Search",
+            project_id = project.id,
+            on_select = open_issue,
+            on_watch_toggle = function(issue)
+              watched.toggle(issue.id)
+            end,
+            on_back = back_to_submenu,
+          })
+        end
+      end)
     end,
   })
 end

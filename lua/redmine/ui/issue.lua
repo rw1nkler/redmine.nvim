@@ -461,16 +461,8 @@ function M.open(issue_id)
     local buf = bufname.find_existing("issue", issue_id)
     local pending = buf and vim.b[buf].redmine_pending or {}
     if not buf then
-      -- listed=true so tabline plugins (barbar, etc.) show it as a tab,
-      -- like the note/journal/description buffers already do.
-      -- acwrite (not nofile) so :w is interceptable via BufWriteCmd
-      -- instead of erroring outright -- staged field edits (s/p/a/t/c/D)
-      -- never touch the network themselves; :w is what actually sends
-      -- them, same "save sends, with confirmation" convention as every
-      -- other redmine.nvim buffer. 'modifiable' (toggled around each
-      -- programmatic render, see rerender()/M.open() below) is what
-      -- actually prevents hand-editing the rendered text, independent of
-      -- buftype.
+      -- Listed, so tabline plugins show it. acwrite so :w sends the staged
+      -- changes (via BufWriteCmd); 'nomodifiable' blocks hand edits.
       buf = vim.api.nvim_create_buf(true, false)
       vim.bo[buf].buftype = "acwrite"
       vim.bo[buf].swapfile = false
@@ -501,8 +493,7 @@ function M.open(issue_id)
 
     rerender(buf)
 
-    -- Only mark the watched issue as seen once it has actually been fetched
-    -- and displayed successfully, per the plan's "what counts as seen".
+    -- A watched issue counts as seen once it has been fetched and shown.
     if watches.is_watched(issue_id) then
       watches.mark_seen(issue_id, issue.updated_on)
     end

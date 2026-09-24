@@ -21,9 +21,9 @@ This will:
 1. Create `test/redmine/.env` with local-only disposable credentials (first
    run only; not committed).
 2. Generate the nginx Basic Auth credential file (`nginx/htpasswd`).
-3. Start Postgres, Redmine 6.1.4, and an nginx proxy that adds a front-end
-   HTTP Basic Auth layer, matching the production auth path described in
-   the implementation plan (Basic Auth + Redmine API key).
+3. Start Postgres, Redmine 6.1.4, and an nginx proxy that adds HTTP Basic
+   auth in front of it, to exercise the plugin's optional Basic auth on top
+   of the API key.
 4. Wait for Redmine to become healthy.
 5. Seed deterministic test data (projects, categories, issues, journals,
    a 220-issue project for pagination testing) via `scripts/seed.sh`.

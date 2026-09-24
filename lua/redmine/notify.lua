@@ -26,10 +26,6 @@ local function notifier_cmd(title, body)
     }
   elseif vim.fn.executable("notify-send") == 1 then
     return { "notify-send", title, body }
-  elseif vim.fn.has("win32") == 1 and vim.fn.executable("powershell") == 1 then
-    -- Best-effort balloon tip via BurntToast-free PowerShell; skipped if
-    -- unavailable rather than shipping a bundled toast dependency.
-    return nil
   end
   return nil
 end
