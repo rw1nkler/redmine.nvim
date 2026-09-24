@@ -15,7 +15,8 @@ function M.map_show(buf)
   vim.keymap.set("n", "?", function()
     local ok, wk = pcall(require, "which-key")
     if ok then
-      wk.show({ buf = buf, mode = "n" })
+      -- Without global = false it lists every global mapping too.
+      wk.show({ global = false })
     else
       vim.notify("Redmine: which-key.nvim is not installed", vim.log.levels.INFO)
     end
