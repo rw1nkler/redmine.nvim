@@ -431,13 +431,18 @@ end
 --- The number must be a whole token: a run of digits bounded on both
 --- sides by the start/end of the name or one of "/", "#", "-", "_".
 --- Digits glued to letters ("python3", "oauth2", "v1") are never used,
---- and date-shaped tokens (YYYY-MM[-DD], e.g. "release/2026-09") are
---- ignored. A standalone digit token that isn't an issue ("utf-8") is
+--- and dates (YYYY-MM[-DD] with a 19xx/20xx year and a real month, e.g.
+--- "release/2026-09") are ignored. A standalone digit token that isn't an issue ("utf-8") is
 --- indistinguishable from one that is ("GH-8") and will still match.
 -- Exposed as M._issue_id_from_branch purely so unit tests can exercise the
 -- parsing logic without needing a real git repo.
 local function issue_id_from_branch(branch)
-  local clean = branch:gsub("%f[%d]%d%d%d%d%-%d%d%-?%d*%f[%D]", "")
+  local clean = branch:gsub("%f[%d](%d%d%d%d)%-(%d%d)%-?%d*%f[%D]", function(year, month)
+    year, month = tonumber(year), tonumber(month)
+    if year >= 1900 and year <= 2099 and month >= 1 and month <= 12 then
+      return ""
+    end
+  end)
   -- Padding with "/" lets the start/end of the name act as boundaries.
   return ("/" .. clean .. "/"):match("[/#%-_](%d+)[/#%-_]")
 end
@@ -447,7 +452,13 @@ function M.from_branch()
   -- The current file's repository, which needn't be Neovim's cwd.
   local file = vim.api.nvim_buf_get_name(0)
   local dir = vim.bo.buftype == "" and vim.fn.isdirectory(vim.fs.dirname(file)) == 1 and vim.fs.dirname(file) or nil
-  local out = vim.system({ "git", "rev-parse", "--abbrev-ref", "HEAD" }, { text = true, cwd = dir }):wait()
+  local ok, out = pcall(function()
+    return vim.system({ "git", "rev-parse", "--abbrev-ref", "HEAD" }, { text = true, cwd = dir }):wait()
+  end)
+  if not ok then
+    vim.notify("Redmine: couldn't run git (" .. tostring(out) .. ")", vim.log.levels.WARN)
+    return
+  end
   if out.code ~= 0 then
     vim.notify("Redmine: not in a git repository (or no current branch)", vim.log.levels.WARN)
     return

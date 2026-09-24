@@ -153,6 +153,12 @@ describe("redmine.commands issue id from branch", function()
     assert.equals("77", f("issue_77"))
   end)
 
+  it("keeps a number that only looks like a year-month", function()
+    assert.equals("1234", f("1234-10-fix"))
+    assert.equals("4521", f("feature/4521-12-retry"))
+    assert.equals("2026", f("2026-13-fix")) -- no 13th month
+  end)
+
   it("still finds the number after a date-shaped token", function()
     assert.equals("123", f("release/2026-09-01-hotfix-123"))
   end)
@@ -187,6 +193,21 @@ describe("redmine.commands.from_branch", function()
     vim.cmd("cd " .. vim.fn.fnameescape(orig_cwd))
     vim.cmd("silent! %bwipeout!")
     vim.fn.delete(repo, "rf")
+  end)
+
+  it("reports a missing git instead of raising", function()
+    local orig_system = vim.system
+    vim.system = function()
+      error("ENOENT: no such file or directory (cmd): 'git'")
+    end
+    local notified
+    vim.notify = function(msg)
+      notified = msg
+    end
+    local ok = pcall(commands.from_branch)
+    vim.system = orig_system
+    assert.is_true(ok)
+    assert.truthy(notified:find("couldn't run git", 1, true))
   end)
 
   it("reads the branch of the current file's repository, not Neovim's cwd", function()
