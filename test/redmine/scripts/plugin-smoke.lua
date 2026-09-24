@@ -34,7 +34,7 @@ local function await(fn, ...)
   return result or { ok = false, error = "timeout" }
 end
 
-local client, err = require("redmine.init").get_client()
+local client, err = require("redmine").get_client()
 if not client then
   print("FAIL: no client -- " .. tostring(err))
   os.exit(1)

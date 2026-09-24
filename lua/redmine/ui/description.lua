@@ -5,7 +5,7 @@
 -- (the issue buffer stages it) and closes -- no confirmation here, since
 -- confirmation happens once at the final bulk send.
 
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local bufname = require("redmine.ui.bufname")
 local format = require("redmine.ui.format")

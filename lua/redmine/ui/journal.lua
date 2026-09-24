@@ -3,7 +3,7 @@
 -- The Redmine journal id is tracked in memory only (never derived from
 -- line numbers or text) and used directly when sending the update.
 
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local journals_api = require("redmine.api.journals")
 local capabilities = require("redmine.api.capabilities")

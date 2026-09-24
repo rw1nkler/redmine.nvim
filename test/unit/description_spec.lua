@@ -1,4 +1,4 @@
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local description = require("redmine.ui.description")
 
 describe("redmine.ui.description.open_edit", function()

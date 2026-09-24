@@ -3,7 +3,7 @@
 -- Saving the buffer (:w) never sends anything to Redmine -- it only writes
 -- a local draft. Sending requires an explicit action and confirmation.
 
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local drafts = require("redmine.storage.drafts")
 local capabilities = require("redmine.api.capabilities")

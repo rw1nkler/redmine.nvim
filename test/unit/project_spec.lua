@@ -1,7 +1,7 @@
 local config = require("redmine.config")
 local picker = require("redmine.ui.picker")
 local project_ui = require("redmine.ui.project")
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 
 describe("redmine.ui.project.select", function()
   local orig, queries, shown, explicit

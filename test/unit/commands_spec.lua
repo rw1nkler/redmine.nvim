@@ -1,7 +1,7 @@
 local commands = require("redmine.commands")
 local config = require("redmine.config")
 local picker = require("redmine.ui.picker")
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local drafts = require("redmine.storage.drafts")
 
 -- A fake Redmine holding 150 issues. request() behaves like the real API:

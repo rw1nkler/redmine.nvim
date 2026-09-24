@@ -23,7 +23,7 @@ end
 
 -- Stubs the client so issue.open() renders `issue` without a network call.
 local function stub_client(issue)
-  local redmine = require("redmine.init")
+  local redmine = require("redmine")
   local orig = redmine.get_client
   redmine.get_client = function()
     return {
@@ -272,7 +272,7 @@ describe("redmine.ui.issue sending staged changes with a draft note", function()
   before_each(function()
     tmp = vim.fn.tempname()
     puts, buttons = {}, nil
-    local redmine = require("redmine.init")
+    local redmine = require("redmine")
     orig = { state_dir = config.state_dir, get_client = redmine.get_client, confirm = vim.fn.confirm, notify = vim.notify }
     config.state_dir = function()
       return tmp
@@ -296,7 +296,7 @@ describe("redmine.ui.issue sending staged changes with a draft note", function()
   end)
 
   after_each(function()
-    local redmine = require("redmine.init")
+    local redmine = require("redmine")
     config.state_dir, redmine.get_client, vim.fn.confirm, vim.notify = orig.state_dir, orig.get_client, orig.confirm, orig.notify
     vim.cmd("silent! %bwipeout!")
     vim.fn.delete(tmp, "rf")
@@ -336,7 +336,7 @@ end)
 
 describe("redmine.ui.issue sending staged changes Redmine rejects", function()
   it("says why, and keeps the changes staged", function()
-    local redmine = require("redmine.init")
+    local redmine = require("redmine")
     local orig = { get_client = redmine.get_client, confirm = vim.fn.confirm, notify = vim.notify }
     local notified = {}
     redmine.get_client = function()

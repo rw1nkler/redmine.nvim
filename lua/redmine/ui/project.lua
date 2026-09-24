@@ -1,4 +1,4 @@
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local projects_api = require("redmine.api.projects")
 local picker = require("redmine.ui.picker")
 local format = require("redmine.ui.format")

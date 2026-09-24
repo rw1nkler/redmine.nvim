@@ -6,7 +6,7 @@
 -- locally and reviewed before a single bulk send ('W'), rather than each
 -- one hitting the network the instant it's picked.
 
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local watches = require("redmine.storage.watches")
 local drafts = require("redmine.storage.drafts")

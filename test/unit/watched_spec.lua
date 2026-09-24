@@ -1,5 +1,5 @@
 local config = require("redmine.config")
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local notify = require("redmine.notify")
 local watches = require("redmine.storage.watches")
 local watched = require("redmine.ui.watched")

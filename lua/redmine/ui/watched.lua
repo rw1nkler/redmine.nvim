@@ -2,7 +2,7 @@
 -- current updated_on to show a visual "updated" indicator. No issue
 -- content is ever stored; only issue_id and last_seen_updated_on.
 
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local watches = require("redmine.storage.watches")
 local picker = require("redmine.ui.picker")

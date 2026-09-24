@@ -7,7 +7,7 @@
 -- never PUT anything themselves. The issue buffer (issue.lua) decides what
 -- to do with the picked value: stage it for a later bulk send.
 
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local projects_api = require("redmine.api.projects")
 local picker = require("redmine.ui.picker")

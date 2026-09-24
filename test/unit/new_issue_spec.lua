@@ -21,7 +21,7 @@ end)
 describe("redmine.ui.new_issue.create", function()
   local issue_ui = require("redmine.ui.issue")
   local picker = require("redmine.ui.picker")
-  local redmine = require("redmine.init")
+  local redmine = require("redmine")
   local orig, steps, posted
 
   before_each(function()

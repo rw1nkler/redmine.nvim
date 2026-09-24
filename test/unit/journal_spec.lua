@@ -1,4 +1,4 @@
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local capabilities = require("redmine.api.capabilities")
 local journal = require("redmine.ui.journal")
 

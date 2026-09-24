@@ -206,7 +206,7 @@ describe("redmine.config", function()
 
     it("makes get_client() return an error instead of raising", function()
       config.setup({ credentials_cmd = [[printf '{"url":"http://x","user":"dev","api_key":"k"}']] })
-      local redmine = require("redmine.init")
+      local redmine = require("redmine")
       local ok, client, err = pcall(redmine.get_client)
       assert.is_true(ok, "get_client raised: " .. tostring(client))
       assert.is_nil(client)

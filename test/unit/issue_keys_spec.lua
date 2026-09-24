@@ -2,7 +2,7 @@ local config = require("redmine.config")
 local description = require("redmine.ui.description")
 local issue_ui = require("redmine.ui.issue")
 local journal = require("redmine.ui.journal")
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local status = require("redmine.ui.status")
 
 local ISSUE = {

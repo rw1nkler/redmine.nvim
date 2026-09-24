@@ -1,5 +1,5 @@
 local config = require("redmine.config")
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issue_ui = require("redmine.ui.issue")
 local note = require("redmine.ui.note")
 local drafts = require("redmine.storage.drafts")

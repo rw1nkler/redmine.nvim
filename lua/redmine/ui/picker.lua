@@ -6,7 +6,7 @@
 
 local config = require("redmine.config")
 local format = require("redmine.ui.format")
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 
 local M = {}

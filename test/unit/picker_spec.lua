@@ -1,6 +1,6 @@
 local config = require("redmine.config")
 local picker = require("redmine.ui.picker")
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 
 -- A tiny Redmine: /issues.json with the subject, issue_id and project_id
 -- filters. Replies are held until flush(), so tests control ordering.

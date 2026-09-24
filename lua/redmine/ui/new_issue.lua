@@ -13,7 +13,7 @@
 -- by threading the *same* on_back callback the caller supplied all the
 -- way through rather than re-deriving it at each step.
 
-local redmine = require("redmine.init")
+local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local projects_api = require("redmine.api.projects")
 local project_ui = require("redmine.ui.project")
