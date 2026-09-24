@@ -301,4 +301,31 @@ describe("redmine.ui.format", function()
       return h[2]
     end, hl))
   end)
+
+  describe("times", function()
+    local orig_tz
+
+    before_each(function()
+      orig_tz = vim.env.TZ
+      vim.env.TZ = "Europe/Warsaw"
+    end)
+
+    after_each(function()
+      vim.env.TZ = orig_tz
+    end)
+
+    it("shows Redmine's UTC timestamps in local time, daylight saving included", function()
+      assert.equals("2026-01-15 11:30", format.format_iso_datetime("2026-01-15T10:30:00Z"))
+      assert.equals("2026-07-15 12:30", format.format_iso_datetime("2026-07-15T10:30:00Z"))
+    end)
+
+    it("uses the local date, and leaves plain dates alone", function()
+      local explicit = config.explicit
+      config.explicit = vim.tbl_extend("force", explicit, { issue_columns = { "updated_date", "due_date" } })
+      local line = format.issue_line({ id = 1, updated_on = "2026-01-15T23:30:00Z", due_date = "2026-02-01" })
+      config.explicit = explicit
+      assert.truthy(line:find("2026-01-16", 1, true), line)
+      assert.truthy(line:find("2026-02-01", 1, true), line)
+    end)
+  end)
 end)

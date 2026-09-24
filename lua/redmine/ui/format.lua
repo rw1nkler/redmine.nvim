@@ -81,20 +81,30 @@ function M.normalize_newlines(text)
   return (text:gsub("\r\n", "\n"):gsub("\r", "\n"))
 end
 
---- "2026-08-28T18:58:07Z" -> "2026-08-28 18:58". Exported so other
---- modules (the issue buffer's journal headers) don't have to re-slice
---- Redmine's raw ISO8601 timestamps themselves.
-function M.format_iso_datetime(v)
-  if not v then
-    return ""
+-- Redmine sends UTC ("2026-01-15T10:30:00Z"); returns it as local time
+-- in `fmt`, or nil if `v` isn't such a timestamp.
+local function local_time(v, fmt)
+  local y, mo, d, h, mi, sec = (v or ""):match("^(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)")
+  if not y then
+    return nil
   end
-  return v:sub(1, 10) .. " " .. v:sub(12, 16)
+  -- os.time reads fields as local time; shift by the zone's offset then.
+  local guess = os.time({ year = y, month = mo, day = d, hour = h, min = mi, sec = sec })
+  local utc_fields = os.date("!*t", guess)
+  utc_fields.isdst = nil
+  return os.date(fmt, guess + os.difftime(guess, os.time(utc_fields)))
 end
 
+--- "YYYY-MM-DD HH:MM" in local time, from Redmine's UTC timestamp.
+function M.format_iso_datetime(v)
+  return local_time(v, "%Y-%m-%d %H:%M") or ""
+end
+
+-- Timestamps become the local date; plain dates (due_date) stay as sent.
 local function date_only(field)
   return function(issue)
     local v = issue[field]
-    return v and v:sub(1, 10) or ""
+    return local_time(v, "%Y-%m-%d") or (v and v:sub(1, 10)) or ""
   end
 end
 

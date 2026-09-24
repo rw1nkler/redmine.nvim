@@ -7,8 +7,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLENARY_DIR="$(find "$HOME/.local/share/nvim/site/pack" -maxdepth 3 -type d -name plenary.nvim | head -n1)"
 
 cd "$ROOT"
-# Tests must not pick up your real Redmine credentials.
+# Tests must not depend on your Redmine credentials or time zone.
 unset $(env | grep -o '^REDMINE_[A-Z_]*')
+export TZ=UTC
 rm -f luacov.stats.out luacov.report.out luacov.report.html
 
 if command -v luarocks >/dev/null 2>&1; then
