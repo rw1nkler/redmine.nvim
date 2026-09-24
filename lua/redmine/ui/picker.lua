@@ -320,20 +320,24 @@ M._search = search
 
 --- A Telescope finder that searches Redmine live as the user types,
 --- debounced so every keystroke doesn't fire a request; results for a
---- prompt that has since changed are dropped.
+--- prompt that has since changed are dropped. Returns (find, close):
+--- close() cancels a pending search once the picker is gone.
 local function live_subject_finder(scope)
   local generation = 0
   local timer = nil
 
-  return function(prompt, process_result, process_complete)
+  local function cancel()
     generation = generation + 1
-    local this_generation = generation
-
     if timer then
       timer:stop()
       timer:close()
       timer = nil
     end
+  end
+
+  return function(prompt, process_result, process_complete)
+    cancel()
+    local this_generation = generation
 
     if prompt == "" then
       process_complete()
@@ -365,7 +369,7 @@ local function live_subject_finder(scope)
         end))
       end)
     )
-  end
+  end, cancel
 end
 
 M._live_subject_finder = live_subject_finder
@@ -415,7 +419,7 @@ function M.live_search_issues(opts)
     }
   end
 
-  local fetch = live_subject_finder(opts.project_id and { project_id = opts.project_id } or nil)
+  local fetch, cancel = live_subject_finder(opts.project_id and { project_id = opts.project_id } or nil)
 
   -- Minimal finder object matching Telescope's expected interface (see
   -- telescope.finders' `_callable_obj`): callable via __call -> :_find(),
@@ -430,7 +434,9 @@ function M.live_search_issues(opts)
       process_result(entry_maker(issue))
     end, process_complete)
   end
-  function LiveFinder:close() end
+  function LiveFinder:close()
+    cancel()
+  end
 
   local previewer = build_previewer(format.issue_preview_lines)
 
