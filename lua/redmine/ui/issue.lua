@@ -347,6 +347,10 @@ local function set_keymaps(buf, issue_id)
   map("D", function()
     local pending = vim.b[buf].redmine_pending or {}
     require("redmine.ui.description").open_edit(issue_id, function(text)
+      if not vim.api.nvim_buf_is_valid(buf) then
+        vim.notify("Redmine: #" .. issue_id .. " is no longer open; reopen it and press D to stage this text", vim.log.levels.WARN)
+        return false
+      end
       stage_change(buf, "description", text)
       vim.notify("Redmine: description staged (W to send, U to discard)", vim.log.levels.INFO)
     end, pending.description)

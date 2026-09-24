@@ -83,7 +83,6 @@ local function open_compose(project, tracker, subject, priority, assignee)
         return
       end
 
-      vim.bo[buf].modified = false
       vim.notify("Redmine: created issue #" .. result.issue.id, vim.log.levels.INFO)
       if vim.api.nvim_buf_is_valid(buf) then
         vim.api.nvim_buf_delete(buf, { force = true })

@@ -13,12 +13,17 @@ local compose = require("redmine.ui.compose")
 
 local M = {}
 
+-- The on_save of the latest open_edit() per buffer, so a kept edit goes
+-- to the issue buffer that asked for it last.
+local on_saves = {}
+
 local function buf_name(issue_id, subject)
   return "redmine://description/" .. bufname.issue_title(issue_id, subject)
 end
 
 --- Fetch the current issue to get its live description, then open an edit
---- buffer for it; :w calls on_save(text) and closes the buffer.
+--- buffer for it; :w calls on_save(text) and closes the buffer, unless
+--- on_save returns false (then the text stays).
 --- `initial_text`, if given, prefills the buffer instead of the issue's
 --- current server-side description -- used to resume editing an already-
 --- staged-but-not-yet-sent description instead of losing it.
@@ -26,6 +31,7 @@ function M.open_edit(issue_id, on_save, initial_text)
   local existing = bufname.find_existing("description", issue_id)
   if existing and vim.bo[existing].modified then
     -- Refilling it from the server would throw away the unsaved edits.
+    on_saves[existing] = on_save
     vim.api.nvim_set_current_buf(existing)
     return
   end
@@ -55,17 +61,25 @@ function M.open_edit(issue_id, on_save, initial_text)
       vim.api.nvim_create_autocmd("BufWriteCmd", {
         buffer = buf,
         callback = function()
-          local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-          local description = table.concat(lines, "\n")
+          local description = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+          if on_saves[buf](description) == false then
+            return
+          end
           vim.bo[buf].modified = false
           vim.api.nvim_buf_delete(buf, { force = true })
-          on_save(description)
+        end,
+      })
+      vim.api.nvim_create_autocmd("BufWipeout", {
+        buffer = buf,
+        callback = function()
+          on_saves[buf] = nil
         end,
       })
 
       compose.map_standard_keys(buf, "Redmine: save description edit")
     end
 
+    on_saves[buf] = on_save
     local text = initial_text or result.issue.description or ""
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(format.normalize_newlines(text), "\n"))
     vim.bo[buf].modified = false

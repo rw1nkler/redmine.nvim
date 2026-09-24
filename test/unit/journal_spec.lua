@@ -67,3 +67,41 @@ describe("redmine.ui.journal edit errors", function()
     assert.is_nil(capabilities.state.edit_journal)
   end)
 end)
+
+describe("redmine.ui.journal edit", function()
+  it("finishes cleanly if its buffer was closed while saving", function()
+    local issue_ui = require("redmine.ui.issue")
+    local orig = { get_client = redmine.get_client, confirm = vim.fn.confirm, notify = vim.notify, open = issue_ui.open }
+    local held, opened
+    redmine.get_client = function()
+      return {
+        request = function(_, opts, cb)
+          if opts.method == "PUT" then
+            held = function()
+              cb({ ok = true, status = 204 })
+            end
+            return
+          end
+          cb({ ok = true, status = 200, body = { issue = { id = 5, subject = "S", journals = { { id = 9, notes = "old" } } } } })
+        end,
+      }
+    end
+    vim.fn.confirm = function()
+      return 1
+    end
+    vim.notify = function() end
+    issue_ui.open = function(id)
+      opened = id
+    end
+
+    journal.open_edit(5, 9)
+    local buf = vim.api.nvim_get_current_buf()
+    vim.cmd.write()
+    vim.api.nvim_buf_delete(buf, { force = true })
+    local ok, err = pcall(held)
+
+    redmine.get_client, vim.fn.confirm, vim.notify, issue_ui.open = orig.get_client, orig.confirm, orig.notify, orig.open
+    assert.is_true(ok, err)
+    assert.equals(5, opened)
+  end)
+end)

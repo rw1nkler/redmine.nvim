@@ -112,6 +112,38 @@ describe("redmine.ui.new_issue.create", function()
     }, posted)
   end)
 
+  it("finishes cleanly if the draft buffer was closed while creating", function()
+    local held
+    local get_client = redmine.get_client
+    redmine.get_client = function()
+      local c = get_client()
+      local request = c.request
+      c.request = function(self, opts, cb)
+        if opts.method == "POST" then
+          held = function()
+            request(self, opts, cb)
+          end
+          return
+        end
+        request(self, opts, cb)
+      end
+      return c
+    end
+    local opened
+    issue_ui.open = function(id)
+      opened = id
+    end
+
+    walk_to_assignee()
+    choose("Alice")
+    local buf = vim.api.nvim_get_current_buf()
+    vim.cmd.write()
+    vim.api.nvim_buf_delete(buf, { force = true })
+    held()
+
+    assert.equals(77, opened)
+  end)
+
   it("goes back exactly one step at a time with -", function()
     walk_to_assignee()
     assert.equals("Assignee", last().prompt)

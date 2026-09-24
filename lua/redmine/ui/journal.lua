@@ -57,7 +57,6 @@ local function send_edit(buf, issue_id, journal_id)
     end
 
     capabilities.set("edit_journal", true)
-    vim.bo[buf].modified = false
     vim.notify("Redmine: journal updated on #" .. issue_id, vim.log.levels.INFO)
     if vim.api.nvim_buf_is_valid(buf) then
       vim.api.nvim_buf_delete(buf, { force = true })
