@@ -72,6 +72,10 @@ local defaults = {
   -- toggles it for the session.
   show_closed_projects = false,
 
+  -- :RedmineAssignedTo lists closed issues too; "c" in the list toggles it
+  -- for the session.
+  assigned_to_show_closed = false,
+
   -- Highlight group applied to the status name (the "status" column),
   -- keyed by the exact status name on your Redmine instance. A status
   -- name not listed here falls back to status_highlight_open / _closed

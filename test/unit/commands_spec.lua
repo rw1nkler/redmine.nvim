@@ -233,3 +233,64 @@ describe("redmine.commands.open_in_browser", function()
     end
   end)
 end)
+
+describe("redmine.commands.assigned_to", function()
+  local orig, queries, lists, explicit
+
+  before_each(function()
+    queries, lists = {}, {}
+    explicit = config.explicit
+    commands.assigned_show_closed = nil
+    orig = { get_client = redmine.get_client, pick = picker.pick, pick_issues = picker.pick_issues }
+    redmine.get_client = function()
+      return {
+        -- The sample the assignee list is built from.
+        request = function(_, _, cb)
+          cb({ ok = true, status = 200, body = { issues = { { id = 1, assigned_to = { id = 9, name = "Alice" } } } } })
+        end,
+        get_all = function(_, _, query, _, cb)
+          table.insert(queries, query)
+          cb({ ok = true, items = {} })
+        end,
+      }
+    end
+    picker.pick = function(items, opts)
+      opts.on_select(items[1])
+    end
+    picker.pick_issues = function(_, opts)
+      table.insert(lists, opts)
+    end
+  end)
+
+  after_each(function()
+    redmine.get_client, picker.pick, picker.pick_issues = orig.get_client, orig.pick, orig.pick_issues
+    config.explicit = explicit
+    commands.assigned_show_closed = nil
+  end)
+
+  it("lists the person's open issues by default", function()
+    commands.assigned_to()
+    assert.equals(9, queries[1].assigned_to_id)
+    assert.equals("open", queries[1].status_id)
+  end)
+
+  it("includes closed issues when configured", function()
+    config.explicit = vim.tbl_extend("force", explicit, { assigned_to_show_closed = true })
+    commands.assigned_to()
+    assert.equals("*", queries[1].status_id)
+  end)
+
+  it("c toggles closed issues for the session", function()
+    commands.assigned_to()
+    lists[1].close_mappings.c()
+    assert.equals("*", queries[2].status_id)
+    assert.truthy(lists[2].prompt:match("incl%. closed"))
+
+    -- Still on for the next person picked.
+    commands.assigned_to()
+    assert.equals("*", queries[3].status_id)
+
+    lists[3].close_mappings.c()
+    assert.equals("open", queries[4].status_id)
+  end)
+end)

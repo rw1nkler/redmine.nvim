@@ -1,3 +1,4 @@
+local config = require("redmine.config")
 local redmine = require("redmine.init")
 local issues_api = require("redmine.api.issues")
 local picker = require("redmine.ui.picker")
@@ -35,7 +36,7 @@ end
 
 --- opts.on_back, if given, wires "-" to return to whatever picker/menu
 --- opened this list of issues.
-local function show_issues(issues, prompt, on_back)
+local function show_issues(issues, prompt, on_back, close_mappings)
   picker.pick_issues(issues, {
     prompt = prompt,
     on_select = open_issue,
@@ -43,6 +44,7 @@ local function show_issues(issues, prompt, on_back)
       watched.toggle(issue.id)
     end,
     on_back = on_back,
+    close_mappings = close_mappings,
   })
 end
 
@@ -115,6 +117,9 @@ function M.search(on_back)
   })
 end
 
+-- Toggled with "c" in the list; starts from config.assigned_to_show_closed.
+M.assigned_show_closed = nil
+
 --- Search another user's issues. Redmine's /users.json requires admin
 --- rights (returns 403 for an ordinary API key), so there's no reliable
 --- way to look up an arbitrary username -> id. Instead: sample the 100
@@ -158,15 +163,28 @@ function M.assigned_to(on_back)
         end,
         on_back = on_back,
         on_select = function(assignee)
-          issues_api.list_all(client, { assigned_to_id = assignee.id, status_id = "*", sort = "updated_on:desc" }, function(r2)
-            if not r2.ok then
-              vim.notify("Redmine: failed to fetch issues for " .. assignee.name, vim.log.levels.ERROR)
-              return
+          local function show_assigned()
+            local closed = M.assigned_show_closed
+            if closed == nil then
+              closed = config.get().assigned_to_show_closed
             end
-            show_issues(r2.issues, "Assigned to " .. assignee.name, function()
-              M.assigned_to(on_back)
+            local query = { assigned_to_id = assignee.id, status_id = closed and "*" or "open", sort = "updated_on:desc" }
+            issues_api.list_all(client, query, function(r2)
+              if not r2.ok then
+                vim.notify("Redmine: failed to fetch issues for " .. assignee.name, vim.log.levels.ERROR)
+                return
+              end
+              show_issues(r2.issues, "Assigned to " .. assignee.name .. (closed and " (incl. closed)" or ""), function()
+                M.assigned_to(on_back)
+              end, {
+                c = function()
+                  M.assigned_show_closed = not closed
+                  show_assigned()
+                end,
+              })
             end)
-          end)
+          end
+          show_assigned()
         end,
       })
     end)

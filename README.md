@@ -171,14 +171,14 @@ candidate.
 
 Applies to `:Redmine` and every other issue/project/menu picker.
 
-| Key    | Action                      |
-| ------ | --------------------------- |
-| `<CR>` | Select / open               |
-| `w`    | Watch / unwatch             |
-| `-`    | Go back                     |
-| `s`    | Sort issue list             |
-| `c`    | Show / hide closed projects |
-| `q`    | Close                       |
+| Key    | Action                                         |
+| ------ | ---------------------------------------------- |
+| `<CR>` | Select / open                                  |
+| `w`    | Watch / unwatch                                |
+| `-`    | Go back                                        |
+| `s`    | Sort issue list                                |
+| `c`    | Show / hide closed projects or assigned issues |
+| `q`    | Close                                          |
 
 `w`, `-`, `s`, and `c` are available in Telescope pickers.
 

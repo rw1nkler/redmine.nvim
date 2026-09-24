@@ -188,3 +188,21 @@ describe("redmine.ui.picker.live_search_issues without Telescope", function()
     assert.same({ 42, 7 }, ids(shown))
   end)
 end)
+
+describe("redmine.ui.picker.pick_issues", function()
+  it("keeps the caller's close mappings, also after re-sorting", function()
+    local orig = picker.pick
+    local seen = {}
+    picker.pick = function(_, opts)
+      table.insert(seen, opts)
+    end
+    local toggle = function() end
+    picker.pick_issues({ { id = 1, subject = "x" } }, { close_mappings = { c = toggle } })
+    seen[1].on_sort() -- opens the "Sort by" menu
+    seen[2].on_select(require("redmine.ui.format").SORT_FIELDS[1])
+    picker.pick = orig
+
+    assert.equals(toggle, seen[1].close_mappings.c)
+    assert.equals(toggle, seen[3].close_mappings.c)
+  end)
+end)

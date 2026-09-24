@@ -228,6 +228,7 @@ end
 ---   sortable = true by default (Telescope only): "s" opens a "Sort by"
 ---     menu (see redmine.ui.format.SORT_FIELDS) and reopens this same
 ---     list re-sorted, in-memory, no re-fetch. Set false to disable.
+---   close_mappings (see M.pick),
 --- }
 function M.pick_issues(issues, opts)
   opts = opts or {}
@@ -263,6 +264,7 @@ function M.pick_issues(issues, opts)
     on_back = opts.on_back,
     on_sort = opts.sortable ~= false and open_sort_menu or nil,
     extra_mappings = opts.on_watch_toggle and { w = opts.on_watch_toggle } or nil,
+    close_mappings = opts.close_mappings,
     preview_lines = format.issue_preview_lines,
   })
 end
