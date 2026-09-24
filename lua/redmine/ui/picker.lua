@@ -115,6 +115,7 @@ local function pick_generic_with_telescope(items, opts)
       previewer = previewer,
     }, layout_opts_for(previewer), {
       attach_mappings = function(prompt_bufnr, map)
+        map("n", "q", actions.close)
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()
           actions.close(prompt_bufnr)
@@ -202,6 +203,7 @@ function M.ask(prompt, on_submit, opts)
       finder = finders.new_table({ results = {} }),
       sorter = sorters.empty(),
       attach_mappings = function(prompt_bufnr, map)
+        map("n", "q", actions.close)
         actions.select_default:replace(function()
           local text = action_state.get_current_line()
           actions.close(prompt_bufnr)
@@ -440,6 +442,7 @@ function M.live_search_issues(opts)
       previewer = previewer,
     }, layout_opts_for(previewer), {
       attach_mappings = function(prompt_bufnr, map)
+        map("n", "q", actions.close)
         actions.select_default:replace(function()
           local selection = action_state.get_selected_entry()
           actions.close(prompt_bufnr)
