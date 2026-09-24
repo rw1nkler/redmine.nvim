@@ -27,18 +27,6 @@ local function pad(s, width)
   return s .. string.rep(" ", width - vim.fn.strdisplaywidth(s))
 end
 
-local function has_emoji_support()
-  return vim.o.encoding == "utf-8" and vim.g.redmine_terminal_no_emoji ~= true
-end
-
-function M.updated_marker()
-  local cfg = config.get()
-  if has_emoji_support() then
-    return cfg.updated_indicator
-  end
-  return cfg.updated_indicator_fallback
-end
-
 --- Highlight group for a status, from config.status_highlights (keyed by
 --- exact status name) with a fallback based on issue.status.is_closed.
 --- Returns nil (no highlight) if status is nil.
@@ -235,17 +223,16 @@ function M.issue_entry(issue, opts)
     end
   end
 
-  local suffix = {}
-  if issue.__updated or opts.updated then
-    table.insert(suffix, M.updated_marker())
-  end
-  local draft_ids = drafts.list_issue_ids()
-  if draft_ids[tostring(issue.id)] then
-    table.insert(suffix, config.get().draft_indicator)
-  end
-  if #suffix > 0 then
+  local function marker(text, hl_group)
     append(" ")
-    append(table.concat(suffix, " "))
+    table.insert(highlights, { { offset, offset + #text }, hl_group })
+    append(text)
+  end
+  if issue.__updated or opts.updated then
+    marker(config.get().updated_indicator, "RedmineUpdated")
+  end
+  if drafts.list_issue_ids()[tostring(issue.id)] then
+    marker(config.get().draft_indicator, "RedmineDraft")
   end
 
   return table.concat(parts), highlights

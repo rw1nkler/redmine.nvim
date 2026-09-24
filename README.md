@@ -8,12 +8,15 @@ A lightweight Neovim client for Redmine. Redmine is always the source of
 truth; the plugin does not cache issues or journals locally.
 
 Everything here is also available via `:help redmine`.
-Run `:checkhealth redmine` to diagnose setup and connectivity issues.
+Run `:checkhealth redmine` to check your setup.
 
 ## Requirements
 
 * Neovim 0.10+
 * `curl`
+* Redmine 4.2 or newer with the REST API enabled (tested with 4.2, 5.0,
+  5.1, 6.0, 6.1 and 7.0). On 4.2 the status picker offers every status,
+  since Redmine doesn't say which transitions the workflow allows.
 * Optional: [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
   for a richer picker
 * Optional: [which-key.nvim](https://github.com/folke/which-key.nvim) for `?`
@@ -276,6 +279,7 @@ If issues fail to load:
 1. Run `:RedmineDebug`.
 2. Run `:RedmineLog`.
 3. Inspect the HTTP method, path, status, timing, and response preview.
+   In the log, `C` clears it and `q` closes it.
 4. Run `:RedmineDebug` again to stop logging.
 
 The log never contains credentials.

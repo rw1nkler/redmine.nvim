@@ -27,6 +27,9 @@ Requirements                                          *redmine-requirements*
 
 - Neovim 0.10+
 - `curl`
+- Redmine 4.2 or newer with the REST API enabled (tested with 4.2, 5.0,
+  5.1, 6.0, 6.1 and 7.0). On 4.2 the status picker offers every status,
+  since Redmine doesn't say which transitions the workflow allows.
 - Optional: telescope.nvim (https://github.com/nvim-telescope/telescope.nvim)
   for a richer picker
 - Optional: which-key.nvim (https://github.com/folke/which-key.nvim) for `?`
@@ -79,8 +82,7 @@ Or configure directly in Lua: >lua
 
       http_timeout = 15,
       refresh_interval = 300, -- watched-issue checks, after setup() or a first command; 0 disables
-      updated_indicator = "🔔",
-      updated_indicator_fallback = "!", -- used when emoji rendering is unavailable
+      updated_indicator = "🔔",   -- marks watched issues updated since you looked
       draft_indicator = "[draft]",
       picker = "auto",          -- "auto" | "telescope" | "native"
 
@@ -100,7 +102,11 @@ Or configure directly in Lua: >lua
       show_closed_projects = false, -- archived ones are never listed by Redmine
       assigned_to_show_closed = false, -- closed issues in :RedmineAssignedTo
 
-      status_highlights = {}, -- e.g. { ["In Progress"] = "DiagnosticInfo" }
+      status_highlights = { -- by status name
+        New = "RedmineStatusNew", ["In Progress"] = "RedmineStatusInProgress",
+        Feedback = "RedmineStatusFeedback", Resolved = "RedmineStatusResolved",
+        Closed = "RedmineStatusClosedDone", Rejected = "RedmineStatusRejected",
+      },
       status_highlight_open = "RedmineStatusOpen",     -- fallback for unlisted
       status_highlight_closed = "RedmineStatusClosed", -- status names
 
@@ -115,7 +121,9 @@ Or configure directly in Lua: >lua
       },
     })
 <
-`setup()` takes precedence over environment variables.
+`setup()` takes precedence over environment variables. The tables
+(`status_highlights`, `priority_icons`, `priority_highlights`) are merged
+with these defaults; set an entry to `false` to drop it.
 
 For credentials as something other than a literal value (a password
 manager, the OS keychain, ...), see |redmine-credentials|.
@@ -316,6 +324,7 @@ If issues fail to load:
 1. Run |:RedmineDebug|.
 2. Run |:RedmineLog|.
 3. Inspect the HTTP method, path, status, timing, and response preview.
+   In the log, `C` clears it and `q` closes it.
 4. Run |:RedmineDebug| again to stop logging.
 
 The log never contains credentials.

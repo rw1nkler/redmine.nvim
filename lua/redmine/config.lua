@@ -29,7 +29,6 @@ local defaults = {
   http_timeout = 15, -- seconds
   refresh_interval = 300, -- seconds; 0/nil disables the timer
   updated_indicator = "\u{1F514}", -- 🔔
-  updated_indicator_fallback = "!",
   draft_indicator = "[draft]",
   picker = "auto", -- "auto" | "telescope" | "native"
 

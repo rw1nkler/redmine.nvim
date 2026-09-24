@@ -267,4 +267,38 @@ describe("redmine.ui.format", function()
     local sorted = format.sort_issues(issues, "status", "asc")
     assert.same({ 3, 5, 9 }, vim.tbl_map(function(i) return i.id end, sorted))
   end)
+
+  it("colors the updated and draft markers with their highlight groups", function()
+    local tmp = vim.fn.tempname()
+    local orig_state_dir = config.state_dir
+    config.state_dir = function()
+      return tmp
+    end
+    require("redmine.storage.drafts").save(7, "text")
+    local line, hl = format.issue_entry({ id = 7, subject = "x", status = { name = "New" }, __updated = true })
+    config.state_dir = orig_state_dir
+    vim.fn.delete(tmp, "rf")
+
+    local spans = {}
+    for _, h in ipairs(hl) do
+      spans[h[2]] = line:sub(h[1][1] + 1, h[1][2])
+    end
+    assert.equals(config.get().updated_indicator, spans.RedmineUpdated)
+    assert.equals(config.get().draft_indicator, spans.RedmineDraft)
+  end)
+
+  it("drops a default icon or status color set to false", function()
+    local explicit = config.explicit
+    config.explicit = vim.tbl_extend("force", explicit, {
+      status_highlights = { New = false },
+      priority_icons = { High = false },
+    })
+    local line, hl = format.issue_entry({ id = 1, subject = "x", status = { name = "New" }, priority = { name = "High" } })
+    config.explicit = explicit
+
+    assert.is_nil(line:find("\226\150\179", 1, true)) -- no △
+    assert.same({ "RedmineStatusOpen" }, vim.tbl_map(function(h)
+      return h[2]
+    end, hl))
+  end)
 end)
