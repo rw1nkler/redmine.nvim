@@ -179,16 +179,18 @@ end
 --- reads whatever's currently typed into the prompt itself via
 --- action_state.get_current_line() instead of a selected entry.
 --- Falls back to vim.ui.input when Telescope isn't installed/enabled.
---- opts = { on_back() }
+--- opts = { on_back(), default = initial text, allow_empty = false }
 function M.ask(prompt, on_submit, opts)
   opts = opts or {}
 
+  local function submit(text)
+    if text ~= nil and (text ~= "" or opts.allow_empty) then
+      on_submit(text)
+    end
+  end
+
   if not has_telescope() then
-    vim.ui.input({ prompt = prompt .. ": " }, function(text)
-      if text and text ~= "" then
-        on_submit(text)
-      end
-    end)
+    vim.ui.input({ prompt = prompt .. ": ", default = opts.default }, submit)
     return
   end
 
@@ -201,6 +203,7 @@ function M.ask(prompt, on_submit, opts)
   pickers
     .new({}, {
       prompt_title = prompt,
+      default_text = opts.default,
       finder = finders.new_table({ results = {} }),
       sorter = sorters.empty(),
       attach_mappings = function(prompt_bufnr, map)
@@ -208,9 +211,7 @@ function M.ask(prompt, on_submit, opts)
         actions.select_default:replace(function()
           local text = action_state.get_current_line()
           actions.close(prompt_bufnr)
-          if text and text ~= "" then
-            on_submit(text)
-          end
+          submit(text)
         end)
         if opts.on_back then
           map("n", "-", function()

@@ -68,6 +68,7 @@ main_project = find_or_create_project(
   name: "Redmine.nvim Test Project",
   description: "Main test project for redmine.nvim integration testing."
 )
+main_project.enabled_module_names = %w[issue_tracking time_tracking]
 
 large_project = find_or_create_project(
   identifier: "redmine-nvim-large",

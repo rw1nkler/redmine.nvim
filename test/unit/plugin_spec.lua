@@ -1,7 +1,10 @@
 describe("plugin/redmine.lua", function()
   it("defines the commands but loads nothing else until one is used", function()
     vim.cmd("runtime plugin/redmine.lua")
-    for _, name in ipairs({ "Redmine", "RedmineMyIssues", "RedmineSearch", "RedmineNewIssue", "RedmineLog" }) do
+    for _, name in ipairs({
+      "Redmine", "RedmineMyIssues", "RedmineSearch", "RedmineNewIssue", "RedmineLog",
+      "RedmineLogTime", "RedmineSpentTime",
+    }) do
       assert.equals(2, vim.fn.exists(":" .. name), name)
     end
     assert.is_nil(package.loaded["redmine.commands"])

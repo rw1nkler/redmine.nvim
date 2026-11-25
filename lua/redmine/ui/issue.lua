@@ -19,6 +19,7 @@ local M = {}
 
 local RULE = string.rep("\u{2500}", 42)
 local NS = vim.api.nvim_create_namespace("redmine_issue")
+local spent_time_requests = {}
 
 local function buf_name(issue_id, subject)
   return "redmine://issue/" .. bufname.issue_title(issue_id, subject)
@@ -103,6 +104,11 @@ local function render(issue, pending)
 
   local progress = pending.progress ~= nil and pending.progress or (issue.done_ratio or 0)
   field("Progress:", progress .. "%", pending.progress ~= nil and "RedminePending" or nil)
+
+  local spent_hours = tonumber(issue.spent_hours)
+  if spent_hours then
+    field("Spent time:", spent_hours .. " h")
+  end
 
   if drafts.exists(issue.id) then
     field("Draft:", "yes (press d to open, S to send)", "RedmineDraft")
@@ -193,6 +199,32 @@ local function rerender(buf)
   if vim.api.nvim_get_current_buf() == buf then
     apply_folds(journal_ranges)
   end
+end
+
+--- Refresh just the total in an open issue view after a time entry changes.
+function M.refresh_spent_time(client, issue_id)
+  local buf = bufname.find_existing("issue", issue_id)
+  if not buf then
+    return
+  end
+
+  local request = {}
+  spent_time_requests[buf] = request
+  issues_api.get(client, issue_id, {}, function(result)
+    if spent_time_requests[buf] ~= request then
+      return
+    end
+    spent_time_requests[buf] = nil
+    if not result.ok or not vim.api.nvim_buf_is_loaded(buf) then
+      return
+    end
+    local issue = vim.b[buf].redmine_issue_data
+    if issue.spent_hours ~= result.issue.spent_hours then
+      issue.spent_hours = result.issue.spent_hours
+      vim.b[buf].redmine_issue_data = issue
+      rerender(buf)
+    end
+  end)
 end
 
 --- Stage a field change (in memory only) and re-render to show it, without
@@ -308,6 +340,14 @@ local function set_keymaps(buf, issue_id)
   map("S", function()
     require("redmine.ui.note").send(issue_id)
   end, "Redmine: send draft")
+
+  map("L", function()
+    require("redmine.ui.time_entry").open(vim.b[buf].redmine_issue_data)
+  end, "Redmine: log time")
+
+  map("T", function()
+    require("redmine.ui.spent_time").open(vim.b[buf].redmine_issue_data)
+  end, "Redmine: show spent time")
 
   map("e", function()
     local line = vim.api.nvim_win_get_cursor(0)[1] - 1

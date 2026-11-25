@@ -11,6 +11,7 @@ local format = require("redmine.ui.format")
 local issue_ui = require("redmine.ui.issue")
 local issues_api = require("redmine.api.issues")
 local projects_api = require("redmine.api.projects")
+local time_entries_api = require("redmine.api.time_entries")
 
 local failures = 0
 local function check(label, ok, detail)
@@ -121,6 +122,44 @@ end
 local rejected = await(issues_api.create, client, { project_id = "redmine-nvim-test", subject = "" })
 local why = require("redmine.api.client").describe_error(rejected)
 check("a rejected write says why", not rejected.ok and why:find("Subject", 1, true) ~= nil, why)
+
+if created.ok then
+  local activities = await(projects_api.time_entry_activities, client, created.issue.project.id)
+  check("list project time tracking activities", activities.ok and #activities.activities > 0, activities.error)
+  if activities.ok and #activities.activities > 0 then
+    local fields = {
+      issue_id = created.issue.id,
+      activity_id = activities.activities[1].id,
+      hours = 1.25,
+      spent_on = os.date("%Y-%m-%d"),
+      comments = "Plugin smoke test",
+    }
+    local logged = await(time_entries_api.create, client, fields)
+    check("log time on the issue", logged.ok and logged.status == 201, logged.error)
+    local id = logged.body and logged.body.time_entry and logged.body.time_entry.id
+    check("Redmine returns the new time entry ID", id ~= nil, vim.inspect(logged.body))
+    if id then
+      local issue_after_log = await(issues_api.get, client, fields.issue_id, {})
+      check("the issue reports its spent hours", issue_after_log.ok
+        and tonumber(issue_after_log.issue.spent_hours) == fields.hours, issue_after_log.error)
+      local fetched = await(time_entries_api.list_for_issue, client, fields.issue_id)
+      local entry = fetched.ok and fetched.entries[1]
+      check("read back the logged time", entry and entry.issue.id == fields.issue_id
+        and entry.activity.id == fields.activity_id and entry.hours == fields.hours
+        and entry.spent_on == fields.spent_on and entry.comments == fields.comments, vim.inspect(entry))
+      local updated = await(time_entries_api.update, client, id, { hours = 1.5, comments = "" })
+      check("edit the time entry", updated.ok, updated.error)
+      local edited = await(time_entries_api.list_for_issue, client, fields.issue_id)
+      local edited_entry = edited.ok and edited.entries[1]
+      check("read back the edit", edited_entry and edited_entry.id == id and edited_entry.hours == 1.5
+        and (edited_entry.comments or "") == "", vim.inspect(edited_entry))
+      local deleted = await(time_entries_api.delete, client, id)
+      check("delete the time entry", deleted.ok, deleted.error)
+      local remaining = await(time_entries_api.list_for_issue, client, fields.issue_id)
+      check("the deleted entry no longer appears", remaining.ok and #remaining.entries == 0, remaining.error)
+    end
+  end
+end
 
 -- A note bigger than the OS allows in one command-line argument, with
 -- characters that need escaping on the way to curl.

@@ -100,6 +100,36 @@ describe("redmine.ui.issue.open", function()
     assert.equals("Redmine: change priority (staged)", map.desc)
   end)
 
+  it("refreshes the spent time in place while keeping staged changes and the current buffer", function()
+    restore()
+    restore = stub_client({ id = 5, subject = "S", spent_hours = 0, total_spent_hours = 9 })
+    issue_ui.open(5)
+    local buf = vim.api.nvim_get_current_buf()
+    assert.is_true(has_line(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "Spent time: 0 h"))
+    vim.b[buf].redmine_pending = { progress = 70 }
+    vim.cmd.enew()
+    local current = vim.api.nvim_get_current_buf()
+
+    local requests = {}
+    local client = {
+      request = function(_, opts, callback)
+        assert.equals("/issues/5.json", opts.path)
+        assert.is_nil(opts.query)
+        table.insert(requests, callback)
+      end,
+    }
+    issue_ui.refresh_spent_time(client, 5)
+    issue_ui.refresh_spent_time(client, 5)
+    requests[2]({ ok = true, body = { issue = { spent_hours = 1.25 } } })
+    requests[1]({ ok = true, body = { issue = { spent_hours = 0.75 } } })
+
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    assert.is_true(has_line(lines, "Spent time: 1.25 h"))
+    assert.is_true(has_line(lines, "Progress:   70%"))
+    assert.equals(current, vim.api.nvim_get_current_buf())
+    assert.same({ progress = 70 }, vim.b[buf].redmine_pending)
+  end)
+
   it("clears staged changes once they're sent", function()
     issue_ui.open(5)
     local buf = vim.api.nvim_get_current_buf()

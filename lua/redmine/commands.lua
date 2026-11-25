@@ -408,6 +408,22 @@ function M.refresh()
   require("redmine.ui.issue").open(issue_id)
 end
 
+function M.log_time()
+  if not current_issue_id() then
+    vim.notify("Redmine: run from an issue buffer to log time", vim.log.levels.WARN)
+    return
+  end
+  require("redmine.ui.time_entry").open(vim.b.redmine_issue_data)
+end
+
+function M.spent_time()
+  if not current_issue_id() then
+    vim.notify("Redmine: run from an issue buffer to view spent time", vim.log.levels.WARN)
+    return
+  end
+  require("redmine.ui.spent_time").open(vim.b.redmine_issue_data)
+end
+
 --- Open an issue in the system browser. From an issue buffer, opens the
 --- current issue; otherwise prompts for an issue number.
 function M.open_in_browser()

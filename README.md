@@ -158,6 +158,8 @@ drafts and minimal watch metadata.
 | `:RedmineRecent`                    | Recently updated issues                      |
 | `:RedmineAssignedTo`                | Issues assigned to another user               |
 | `:RedmineRefresh`                   | Refresh the current issue                    |
+| `:RedmineLogTime`                   | Log time on the current issue                |
+| `:RedmineSpentTime`                 | View the current issue's time entries        |
 | `:RedmineDraft`                     | Open a local draft                           |
 | `:RedmineSendDraft`                 | Send a draft                                 |
 | `:RedmineWatch` / `:RedmineUnwatch` | Watch or unwatch an issue                    |
@@ -203,6 +205,8 @@ Opens when you select an issue from a picker, or via `:RedmineRefresh` /
 | `n`         | New draft                |
 | `d`         | Open draft               |
 | `S`         | Send draft               |
+| `L`         | Log time                 |
+| `T`         | Show spent time          |
 | `e`         | Edit journal entry       |
 | `]j` / `[j` | Next / previous journal  |
 | `w`         | Watch / unwatch          |
@@ -223,6 +227,16 @@ Changes made with `s`, `p`, `P`, `a`, `t`, `c`, and `D` are staged locally.
 They are sent to Redmine together when you save with `:w`, `<C-s>`, or `W`.
 Refreshing keeps them; `U` discards them. If the issue also has a draft
 note, saving offers to send it along as the same journal entry.
+
+Press `L` or run `:RedmineLogTime` to choose a project activity, enter
+decimal hours, set the date (defaults to today), and add an optional
+comment. Confirm to send the time entry to Redmine. The prompts use your
+configured picker, and `-` goes back one step in Telescope's normal mode.
+
+The issue buffer shows **Spent time** when Redmine provides the total.
+It refreshes after you log, edit, or delete time. Press `T` or run
+`:RedmineSpentTime` to see individual entries, newest first. Select one
+of your entries to edit or delete it.
 
 Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
 

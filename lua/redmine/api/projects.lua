@@ -97,4 +97,19 @@ function M.categories(client, project_id, callback)
   end)
 end
 
+--- Time tracking activities enabled for this project.
+function M.time_entry_activities(client, project_id, callback)
+  client:request({
+    method = "GET",
+    path = "/projects/" .. project_id .. ".json",
+    query = { include = "time_entry_activities" },
+  }, function(result)
+    if not result.ok then
+      callback(result)
+      return
+    end
+    callback({ ok = true, activities = result.body.project.time_entry_activities or {} })
+  end)
+end
+
 return M
