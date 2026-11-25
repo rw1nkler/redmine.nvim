@@ -4,6 +4,7 @@ describe("plugin/redmine.lua", function()
     for _, name in ipairs({
       "Redmine", "RedmineMyIssues", "RedmineSearch", "RedmineNewIssue", "RedmineLog",
       "RedmineLogTime", "RedmineSpentTime", "RedmineSavedSearches",
+      "RedmineKanban",
     }) do
       assert.equals(2, vim.fn.exists(":" .. name), name)
     end

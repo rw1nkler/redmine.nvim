@@ -12,7 +12,7 @@ local drafts = require("redmine.storage.drafts")
 
 local M = {}
 
-local function has_telescope()
+function M.has_telescope()
   local cfg = config.get().picker
   if cfg == "native" then
     return false
@@ -165,7 +165,7 @@ function M.pick(items, opts)
     vim.notify((opts.empty_message or "Redmine: no items"), vim.log.levels.INFO)
     return
   end
-  if has_telescope() then
+  if M.has_telescope() then
     pick_generic_with_telescope(items, opts)
   else
     pick_generic_with_native(items, opts)
@@ -189,7 +189,7 @@ function M.ask(prompt, on_submit, opts)
     end
   end
 
-  if not has_telescope() then
+  if not M.has_telescope() then
     vim.ui.input({ prompt = prompt .. ": ", default = opts.default }, submit)
     return
   end
@@ -384,7 +384,7 @@ M._live_subject_finder = live_subject_finder
 function M.live_search_issues(opts)
   opts = opts or {}
 
-  if not has_telescope() then
+  if not M.has_telescope() then
     -- No live-typeahead without Telescope; fall back to prompt-then-list.
     vim.ui.input({ prompt = "Search issues: " }, function(query)
       if not query or query == "" then

@@ -201,13 +201,17 @@ local function project_submenu(project, on_back)
     project_submenu(project, on_back)
   end
 
-  picker.pick({ "My open issues", "All open issues", "Recently updated", "Search" }, {
+  picker.pick({ "My open issues", "All open issues", "Recently updated", "Search", "Kanban" }, {
     prompt = project.name,
     format_item = function(c)
       return c
     end,
     on_back = on_back,
     on_select = function(choice)
+      if choice == "Kanban" then
+        require("redmine.ui.kanban").open(project, back_to_submenu)
+        return
+      end
       with_client(function(client)
         if choice == "My open issues" then
           issues_api.list_all(client, { project_id = project.id, assigned_to_id = "me", status_id = "open", sort = "updated_on:desc" }, function(result)
@@ -251,6 +255,15 @@ function M.project(on_back)
       end)
     end
   end, { on_back = on_back })
+end
+
+function M.kanban()
+  if vim.b.redmine_kind == "issue" then
+    local issue = vim.b.redmine_issue_data
+    require("redmine.ui.kanban").open(issue.project)
+    return
+  end
+  require("redmine.ui.kanban").select()
 end
 
 --- Explicitly fetch and display ALL open issues for a project, handling

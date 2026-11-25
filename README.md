@@ -154,6 +154,7 @@ and saved search definitions.
 | `:RedmineWatched`                   | Watched issues                               |
 | `:RedmineProject`                   | Browse projects                              |
 | `:RedmineProjectOpen`               | Open issues in a project                     |
+| `:RedmineKanban`                    | Open the project issue Kanban            |
 | `:RedmineSearch`                    | Search issues by subject or ID (`42`, `#42`) |
 | `:RedmineSavedSearches`             | Manage and run saved issue searches          |
 | `:RedmineRecent`                    | Recently updated issues                      |
@@ -184,6 +185,28 @@ Save a project scope, status and assignee filters, optional subject text,
 sort order, and grouping under a name. You can reopen, edit, or delete
 the search. Searches are saved locally per Redmine server and fetch fresh
 issues each time you open them.
+
+## Project Kanban
+
+Choose **Kanban** from a project's menu or run `:RedmineKanban`. From an
+issue buffer the command opens that issue's project. Elsewhere it opens
+the project picker.
+
+Telescope shows **New**, **In Progress**, and **Closed** as three
+side-by-side issue lists. Closed workflows go in **Closed**. Other open
+statuses appear in **New**, with their original status shown on the row.
+Issue placement and order come from Redmine.
+
+| Key | Action |
+| --- | ------ |
+| `<Tab>` / `<S-Tab>` | Focus the next or previous column |
+| `i` | Filter the focused column |
+| `<CR>` | Open the selected Redmine issue |
+| `r` | Reload project issues from Redmine |
+| `q` | Close the view |
+
+The preview shows the issue description, status, and assignee. Without
+Telescope, or in a small window, choose a status column to browse its issues.
 
 ## Keymaps
 

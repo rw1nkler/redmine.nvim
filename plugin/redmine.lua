@@ -18,6 +18,7 @@ local commands = {
   RedmineMyIssues = "my_issues",
   RedmineWatched = "watched",
   RedmineProject = "project",
+  RedmineKanban = "kanban",
   RedmineProjectOpen = "project_open",
   RedmineSearch = "search",
   RedmineAssignedTo = "assigned_to",
