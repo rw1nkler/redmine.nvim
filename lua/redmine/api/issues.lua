@@ -33,7 +33,8 @@ end
 
 --- Fetch a single issue. opts.include_journals fetches journals inline;
 --- opts.include_allowed_statuses fetches the status transitions the
---- workflow allows for this issue and user.
+--- workflow allows for this issue and user. opts.include_relationships
+--- fetches subtasks and issue relations.
 function M.get(client, id, opts, callback)
   opts = opts or {}
   local include = {}
@@ -42,6 +43,9 @@ function M.get(client, id, opts, callback)
   end
   if opts.include_allowed_statuses then
     table.insert(include, "allowed_statuses")
+  end
+  if opts.include_relationships then
+    vim.list_extend(include, { "children", "relations" })
   end
   local query = #include > 0 and { include = table.concat(include, ",") } or nil
   client:request({ method = "GET", path = "/issues/" .. id .. ".json", query = query }, function(result)

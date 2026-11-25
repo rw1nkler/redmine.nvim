@@ -214,6 +214,7 @@ Opens when you select an issue from a picker, or via `:RedmineRefresh` /
 | `S`         | Send draft               |
 | `L`         | Log time                 |
 | `T`         | Show spent time          |
+| `<CR>`      | Open the linked issue on a relationship row |
 | `e`         | Edit journal entry       |
 | `]j` / `[j` | Next / previous journal  |
 | `w`         | Watch / unwatch          |
@@ -244,6 +245,9 @@ The issue buffer shows **Spent time** when Redmine provides the total.
 It refreshes after you log, edit, or delete time. Press `T` or run
 `:RedmineSpentTime` to see individual entries, newest first. Select one
 of your entries to edit or delete it.
+
+Parent issues, subtasks, blockers, and other issue links appear in the
+Relationships section when available. Press `<CR>` on a row to open it.
 
 Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
 

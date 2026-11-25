@@ -130,6 +130,38 @@ describe("redmine.ui.issue.open", function()
     assert.same({ progress = 70 }, vim.b[buf].redmine_pending)
   end)
 
+  it("opens a related issue from its row and keeps Enter's usual motion elsewhere", function()
+    restore()
+    restore = stub_client({
+      id = 5,
+      subject = "S",
+      parent = { id = 3 },
+      children = { { id = 6, subject = "Subtask" } },
+      relations = {
+        { issue_id = 4, issue_to_id = 5, relation_type = "blocks" },
+        { issue_id = 5, issue_to_id = 8, relation_type = "blocks" },
+      },
+    })
+    issue_ui.open(5)
+    local enter = vim.fn.maparg("<CR>", "n", false, true).callback
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    enter()
+    assert.equals(2, vim.api.nvim_win_get_cursor(0)[1])
+
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    assert.is_true(has_line(lines, "Parent: #3"))
+    assert.is_true(has_line(lines, "Subtask: #6 — Subtask"))
+    assert.is_true(has_line(lines, "Blocks: #8"))
+    for line, text in ipairs(lines) do
+      if text == "Blocked by: #4" then
+        vim.api.nvim_win_set_cursor(0, { line, 0 })
+        enter()
+        break
+      end
+    end
+    assert.equals(4, vim.b.redmine_issue_id)
+  end)
+
   it("clears staged changes once they're sent", function()
     issue_ui.open(5)
     local buf = vim.api.nvim_get_current_buf()

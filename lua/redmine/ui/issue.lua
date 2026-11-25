@@ -14,6 +14,7 @@ local format = require("redmine.ui.format")
 local bufname = require("redmine.ui.bufname")
 local api_error = require("redmine.api.client").describe_error
 local capabilities = require("redmine.api.capabilities")
+local relationships = require("redmine.ui.relationships")
 
 local M = {}
 
@@ -42,6 +43,7 @@ local function render(issue, pending)
   local lines = {}
   local highlights = {}
   local journal_ranges = {}
+  local relationship_lines = {}
 
   local function hl(line_idx, col_start, col_end, group)
     if group and col_end > col_start then
@@ -117,6 +119,23 @@ local function render(issue, pending)
     field("Watching:", "yes", "RedmineWatching")
   end
 
+  local related = relationships.rows(issue)
+  if #related > 0 then
+    add("")
+    hl(add("RELATIONSHIPS"), 0, #"RELATIONSHIPS", "RedmineSectionHeader")
+    hl(add(RULE), 0, #RULE, "RedmineRule")
+    add("")
+    for _, row in ipairs(related) do
+      local text = string.format("%s: #%d", row.label, row.id)
+      if row.subject and row.subject ~= "" then
+        text = text .. " — " .. row.subject
+      end
+      local line = add(text)
+      hl(line, 0, #row.label + 1, "RedmineFieldLabel")
+      relationship_lines[tostring(line + 1)] = row.id
+    end
+  end
+
   add("")
   local desc_header = "DESCRIPTION" .. (pending.description ~= nil and " (pending)" or "")
   hl(add(desc_header), 0, #desc_header, pending.description ~= nil and "RedminePending" or "RedmineSectionHeader")
@@ -158,7 +177,7 @@ local function render(issue, pending)
     end
   end
 
-  return lines, journal_ranges, highlights
+  return lines, journal_ranges, highlights, relationship_lines
 end
 
 --- Journal entries fold, collapsing to a one-line summary; everything
@@ -183,13 +202,14 @@ end
 local function rerender(buf)
   local issue = vim.b[buf].redmine_issue_data
   local pending = vim.b[buf].redmine_pending or {}
-  local lines, journal_ranges, highlights = render(issue, pending)
+  local lines, journal_ranges, highlights, relationship_lines = render(issue, pending)
 
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = false
   vim.bo[buf].modified = false
   vim.b[buf].redmine_journal_ranges = journal_ranges
+  vim.b[buf].redmine_relationship_lines = relationship_lines
 
   vim.api.nvim_buf_clear_namespace(buf, NS, 0, -1)
   for _, h in ipairs(highlights) do
@@ -349,6 +369,16 @@ local function set_keymaps(buf, issue_id)
     require("redmine.ui.spent_time").open(vim.b[buf].redmine_issue_data)
   end, "Redmine: show spent time")
 
+  map("<CR>", function()
+    local line = tostring(vim.api.nvim_win_get_cursor(0)[1])
+    local related_id = (vim.b[buf].redmine_relationship_lines or {})[line]
+    if related_id then
+      M.open(related_id)
+    else
+      vim.cmd.normal({ args = { string.rep("\r", vim.v.count1) }, bang = true })
+    end
+  end, "Redmine: open related issue")
+
   map("e", function()
     local line = vim.api.nvim_win_get_cursor(0)[1] - 1
     local ranges = vim.b[buf].redmine_journal_ranges or {}
@@ -491,7 +521,7 @@ function M.open(issue_id)
     return
   end
 
-  issues_api.get(client, issue_id, { include_journals = true }, function(result)
+  issues_api.get(client, issue_id, { include_journals = true, include_relationships = true }, function(result)
     if not result.ok then
       vim.notify("Redmine: failed to fetch issue #" .. issue_id .. " (" .. api_error(result) .. ")", vim.log.levels.ERROR)
       return

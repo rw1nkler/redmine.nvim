@@ -161,6 +161,37 @@ if created.ok then
   end
 end
 
+if created.ok then
+  local parent = created.issue
+  local child = await(issues_api.create, client, {
+    project_id = parent.project.id,
+    tracker_id = parent.tracker.id,
+    parent_issue_id = parent.id,
+    subject = "Smoke test: subtask",
+  })
+  local blocker = await(issues_api.create, client, {
+    project_id = parent.project.id,
+    tracker_id = parent.tracker.id,
+    subject = "Smoke test: blocker",
+  })
+  check("create a subtask and a blocker", child.ok and blocker.ok, child.error or blocker.error)
+  if child.ok and blocker.ok then
+    local relation = await(client.request, client, {
+      method = "POST",
+      path = "/issues/" .. blocker.issue.id .. "/relations.json",
+      body = { relation = { issue_to_id = parent.id, relation_type = "blocks" } },
+    })
+    check("relate the blocker to the parent", relation.ok, relation.error)
+    local fetched = await(issues_api.get, client, parent.id, { include_relationships = true })
+    local rows = fetched.ok and require("redmine.ui.relationships").rows(fetched.issue) or {}
+    local function has_link(label, id)
+      return vim.iter(rows):any(function(row) return row.label == label and row.id == id end)
+    end
+    check("read back the subtask and incoming blocker", has_link("Subtask", child.issue.id)
+      and has_link("Blocked by", blocker.issue.id), vim.inspect(rows))
+  end
+end
+
 -- A note bigger than the OS allows in one command-line argument, with
 -- characters that need escaping on the way to curl.
 if created.ok then

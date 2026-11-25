@@ -77,7 +77,8 @@ Drives the plugin's real client and rendering code against the instance:
 renders every seeded issue (picker row with every column, issue buffer)
 and an issue created without a description, where Redmine returns JSON
 `null` fields. It creates, reads, updates, and deletes a time entry on the
-new issue. Both scripts also run in CI.
+new issue, then checks a subtask and an incoming blocker. Both scripts
+also run in CI.
 
 ## Seeded data
 
