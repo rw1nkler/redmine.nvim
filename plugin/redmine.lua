@@ -25,6 +25,7 @@ local commands = {
   RedmineRefresh = "refresh",
   RedmineLogTime = "log_time",
   RedmineSpentTime = "spent_time",
+  RedmineSavedSearches = "saved_searches",
   RedmineDraft = "draft",
   RedmineSendDraft = "send_draft",
   RedmineWatch = "watch",

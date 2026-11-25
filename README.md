@@ -142,8 +142,8 @@ REDMINE_CREDENTIALS_CMD=bw get item Redmine | jq -c '{url: (.fields[]|select(.na
 It only fills in a field with no literal value and no field-specific `_cmd`.
 
 Credentials are never written to disk, logged, or passed on the
-command line. Local state is limited to
-drafts and minimal watch metadata.
+command line. Local state is limited to drafts, minimal watch metadata,
+and saved search definitions.
 
 ## Commands
 
@@ -155,6 +155,7 @@ drafts and minimal watch metadata.
 | `:RedmineProject`                   | Browse projects                              |
 | `:RedmineProjectOpen`               | Open issues in a project                     |
 | `:RedmineSearch`                    | Search issues by subject or ID (`42`, `#42`) |
+| `:RedmineSavedSearches`             | Manage and run saved issue searches          |
 | `:RedmineRecent`                    | Recently updated issues                      |
 | `:RedmineAssignedTo`                | Issues assigned to another user               |
 | `:RedmineRefresh`                   | Refresh the current issue                    |
@@ -177,6 +178,12 @@ Use `s` in Telescope to sort them differently.
 its assignee list (Redmine's `/users.json` needs admin rights, so there's
 no direct lookup) -- someone whose only issues are older won't appear as a
 candidate.
+
+Open **Saved searches...** from `:Redmine` or run `:RedmineSavedSearches`.
+Save a project scope, status and assignee filters, optional subject text,
+sort order, and grouping under a name. You can reopen, edit, or delete
+the search. Searches are saved locally per Redmine server and fetch fresh
+issues each time you open them.
 
 ## Keymaps
 

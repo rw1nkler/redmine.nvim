@@ -72,7 +72,7 @@ local function check_state_dir()
   else
     vim.health.error(
       "local state directory is not writable: " .. dir,
-      "note drafts and watch metadata are stored here; fix its permissions or stdpath('state')"
+      "note drafts, watch metadata, and saved searches are stored here; fix its permissions or stdpath('state')"
     )
   end
 end

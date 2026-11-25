@@ -2,6 +2,7 @@ local config = require("redmine.config")
 local redmine = require("redmine")
 local issues_api = require("redmine.api.issues")
 local picker = require("redmine.ui.picker")
+local format = require("redmine.ui.format")
 local project_ui = require("redmine.ui.project")
 local watched = require("redmine.ui.watched")
 local note = require("redmine.ui.note")
@@ -48,6 +49,17 @@ local function show_issues(issues, prompt, on_back, close_mappings)
   })
 end
 
+local function show_grouped_issues(issues, field, on_back, prompt)
+  picker.pick_grouped(issues, field, {
+    prompt = prompt,
+    on_select = open_issue,
+    on_watch_toggle = function(issue)
+      watched.toggle(issue.id)
+    end,
+    on_back = on_back,
+  })
+end
+
 local function show_project_issues_with_grouping(issues, prompt, on_back)
   picker.pick(GROUP_CHOICES, {
     prompt = "Group by?",
@@ -60,18 +72,9 @@ local function show_project_issues_with_grouping(issues, prompt, on_back)
         show_issues(issues, prompt, on_back)
         return
       end
-      picker.pick_grouped(issues, GROUP_FIELD[choice], {
-        on_select = open_issue,
-        on_watch_toggle = function(issue)
-          watched.toggle(issue.id)
-        end,
-        -- "-" from the category list must return to the "Group by?"
-        -- prompt (one level up), not skip straight past it to whatever
-        -- opened this whole grouped view.
-        on_back = function()
-          show_project_issues_with_grouping(issues, prompt, on_back)
-        end,
-      })
+      show_grouped_issues(issues, GROUP_FIELD[choice], function()
+        show_project_issues_with_grouping(issues, prompt, on_back)
+      end)
     end,
   })
 end
@@ -282,10 +285,36 @@ function M.project_open(project, on_back)
   end
 end
 
+function M.saved_searches(on_back)
+  with_client(function(client)
+    require("redmine.ui.saved_searches").open(client, GROUP_CHOICES, function(search, reopen)
+      issues_api.list_all(client, search.filters, function(result)
+        if not result.ok then
+          vim.notify("Redmine: failed to run saved search (" .. api_error(result) .. ")", vim.log.levels.ERROR)
+          return
+        end
+        local issues = result.issues
+        if search.subject and search.subject ~= "" then
+          local subject = vim.fn.tolower(search.subject)
+          issues = vim.tbl_filter(function(issue)
+            return vim.fn.tolower(issue.subject or ""):find(subject, 1, true) ~= nil
+          end, issues)
+        end
+        issues = format.sort_issues(issues, search.sort_field, search.sort_direction)
+        if GROUP_FIELD[search.group] then
+          show_grouped_issues(issues, GROUP_FIELD[search.group], reopen, search.name)
+        else
+          show_issues(issues, search.name, reopen)
+        end
+      end)
+    end, on_back)
+  end)
+end
+
 --- :Redmine -- the main entry point. Every view it opens gets "-" wired
 --- back to this menu.
 function M.main()
-  picker.pick({ "My open issues", "Watched issues", "Recently updated", "Assigned to...", "Project...", "New issue..." }, {
+  picker.pick({ "My open issues", "Watched issues", "Recently updated", "Assigned to...", "Project...", "Saved searches...", "New issue..." }, {
     prompt = "Redmine",
     format_item = function(c)
       return c
@@ -301,6 +330,8 @@ function M.main()
         M.assigned_to(M.main)
       elseif choice == "Project..." then
         M.project(M.main)
+      elseif choice == "Saved searches..." then
+        M.saved_searches(M.main)
       elseif choice == "New issue..." then
         M.new_issue(M.main)
       end

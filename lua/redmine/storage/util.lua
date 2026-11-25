@@ -1,5 +1,4 @@
--- Shared helpers for local storage. Local storage is limited to drafts and
--- minimal watch metadata -- never Redmine issue/journal content itself.
+-- Shared helpers for local drafts, watch metadata, and saved searches.
 
 local M = {}
 

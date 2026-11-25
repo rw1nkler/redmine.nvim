@@ -163,8 +163,8 @@ how many fields use it: >
 It only fills in a field with no literal value and no field-specific `_cmd`.
 
 Credentials are never written to disk, logged, or passed on the
-command line. Local state is limited to
-drafts and minimal watch metadata (issue id + last-seen `updated_on`).
+command line. Local state is limited to drafts, minimal watch metadata
+(issue id + last-seen `updated_on`), and saved search definitions.
 
 ==============================================================================
 Commands                                                  *redmine-commands*
@@ -201,6 +201,9 @@ Commands                                                  *redmine-commands*
 
                                                           *:RedmineSpentTime*
 :RedmineSpentTime        View the current issue's time entries.
+
+                                                      *:RedmineSavedSearches*
+:RedmineSavedSearches    Manage and run saved issue searches.
 
                                                               *:RedmineDraft*
 :RedmineDraft            Open a local draft.
@@ -239,6 +242,12 @@ Telescope to sort them differently.
 its assignee list (Redmine's `/users.json` needs admin rights, so there's
 no direct lookup) -- someone whose only issues are older won't appear as a
 candidate.
+
+Open "Saved searches..." from |:Redmine| or run |:RedmineSavedSearches|.
+Save a project scope, status and assignee filters, optional subject text,
+sort order, and grouping under a name. You can reopen, edit, or delete
+the search. Searches are saved locally per Redmine server and fetch fresh
+issues each time you open them.
 
 ==============================================================================
 Keymaps                                                    *redmine-keymaps*
@@ -391,7 +400,7 @@ Run: >vim
 to verify: Neovim version, `curl` availability, whether telescope.nvim /
 which-key.nvim are installed, whether the plugin is configured (without
 running any `*_cmd` credential hook), which picker backend is active, and
-that the local state directory (drafts/watch metadata) is writable.
+that the local state directory for drafts, watches, and saved searches is writable.
 
 ==============================================================================
 License                                                     *redmine-license*
