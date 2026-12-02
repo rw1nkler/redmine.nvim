@@ -4,33 +4,22 @@
 [![Lint](https://github.com/rw1nkler/redmine.nvim/actions/workflows/lint.yml/badge.svg)](https://github.com/rw1nkler/redmine.nvim/actions/workflows/lint.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-A lightweight Neovim client for Redmine. Redmine is always the source of
-truth; the plugin does not cache issues or journals locally.
-
-Everything here is also available via `:help redmine`.
-Run `:checkhealth redmine` to check your setup.
+A Neovim client for Redmine: browse and search issues, edit fields and
+journal notes, track time, and watch for updates. Saved searches and a
+project Kanban view help you find your work. Issues and journals are
+fetched from Redmine, without a local cache.
 
 ## Requirements
 
-* Neovim 0.10+
-* `curl`
-* Redmine 4.2 or newer with the REST API enabled (tested with 4.2, 5.0,
-  5.1, 6.0, 6.1 and 7.0).
-* Optional: [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
-  for a richer picker
-* Optional: [which-key.nvim](https://github.com/folke/which-key.nvim) for `?`
-  keymap hints
+- Neovim 0.10+ and `curl`
+- Redmine 4.2+ with the REST API enabled (tested with 4.2, 5.0, 5.1,
+  6.0, 6.1 and 7.0)
+- Optional: [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
+  for searchable pickers and previews
+- Optional: [which-key.nvim](https://github.com/folke/which-key.nvim)
+  for `?` keymap hints
 
 ## Installation
-
-### vim.pack
-
-Built into Neovim 0.12+ (`:help vim.pack`):
-
-```lua
-vim.pack.add({ "https://github.com/rw1nkler/redmine.nvim" })
-require("redmine").setup({})
-```
 
 ### lazy.nvim
 
@@ -42,6 +31,13 @@ require("redmine").setup({})
 }
 ```
 
+### vim.pack (Neovim 0.12+)
+
+```lua
+vim.pack.add({ "https://github.com/rw1nkler/redmine.nvim" })
+require("redmine").setup({})
+```
+
 ### vim-plug
 
 ```vim
@@ -49,9 +45,7 @@ Plug 'rw1nkler/redmine.nvim'
 Plug 'nvim-telescope/telescope.nvim' " optional
 ```
 
-```lua
-require("redmine").setup({})
-```
+Then call `require("redmine").setup({})` in your Lua configuration.
 
 ### Native packages
 
@@ -60,324 +54,159 @@ git clone --depth 1 https://github.com/rw1nkler/redmine.nvim \
   ~/.local/share/nvim/site/pack/plugins/start/redmine.nvim
 ```
 
-Then:
-
-```lua
-require("redmine").setup({})
-```
+Then call `require("redmine").setup({})` in your Lua configuration.
 
 ## Configuration
 
-Two settings are required: your Redmine URL and API key (My account ->
-API access key). Environment variables are enough to get started:
+Set your Redmine URL and API key (under **My account → API access key**)
+in the shell that launches Neovim:
 
 ```sh
-REDMINE_URL=https://redmine.example.com
-REDMINE_API_KEY=your-api-key
+export REDMINE_URL='https://redmine.example.com'
+export REDMINE_API_KEY='your-api-key'
 ```
 
-Or configure directly in Lua:
+To read a key from a password manager instead, use a command:
+
+```sh
+export REDMINE_API_KEY_CMD='pass show redmine/api-key'
+```
+
+Command output is cached in memory. Failed credential commands are
+included in error messages, so keep secrets out of the command text.
+See `:help redmine-credentials` for all command hooks and precedence.
+
+HTTP Basic auth is optional, for a proxy that requires it. Configure
+both `REDMINE_USER` and `REDMINE_PASSWORD`, or the Lua options `user` and
+`password`. Use HTTPS for connections to your Redmine server.
+
+After installing the plugin, use this setup in your Lua configuration.
+It reads credentials from the environment above, enables issue previews,
+and adds a flat shortcut for every command:
 
 ```lua
 require("redmine").setup({
-  url = "https://redmine.example.com",
-  api_key = "your-api-key",
-
-  http_timeout = 15,
-  refresh_interval = 300, -- watched-issue checks, after setup() or a first command; 0 disables
-  picker = "auto",       -- "auto", "telescope", or "native"
-  preview = false,
-  desktop_notifications = false,
+  picker = "auto",              -- Telescope when installed; native menus otherwise
+  preview = true,               -- show issue details alongside Telescope lists
+  preview_height = 0.25,
+  http_timeout = 15,             -- seconds
+  refresh_interval = 300,        -- check watched issues every 5 minutes; 0 disables
+  desktop_notifications = false, -- keep updates inside Neovim
+  debug = false,                 -- enable temporarily with :RedmineDebug
 })
+
+-- Browse and search
+vim.keymap.set("n", "<leader>rr", "<cmd>Redmine<CR>", { desc = "Redmine: main menu", silent = true })
+vim.keymap.set("n", "<leader>rm", "<cmd>RedmineMyIssues<CR>", { desc = "Redmine: my open issues", silent = true })
+vim.keymap.set("n", "<leader>rs", "<cmd>RedmineSearch<CR>", { desc = "Redmine: search", silent = true })
+vim.keymap.set("n", "<leader>rS", "<cmd>RedmineSavedSearches<CR>", { desc = "Redmine: saved searches", silent = true })
+vim.keymap.set("n", "<leader>rc", "<cmd>RedmineRecent<CR>", { desc = "Redmine: recently updated", silent = true })
+vim.keymap.set("n", "<leader>ra", "<cmd>RedmineAssignedTo<CR>", { desc = "Redmine: issues by assignee", silent = true })
+vim.keymap.set("n", "<leader>rp", "<cmd>RedmineProject<CR>", { desc = "Redmine: browse projects", silent = true })
+vim.keymap.set("n", "<leader>ri", "<cmd>RedmineProjectOpen<CR>", { desc = "Redmine: open project issues", silent = true })
+vim.keymap.set("n", "<leader>rk", "<cmd>RedmineKanban<CR>", { desc = "Redmine: project Kanban", silent = true })
+
+-- Current issue and drafts
+vim.keymap.set("n", "<leader>rb", "<cmd>RedmineFromBranch<CR>", { desc = "Redmine: open issue from Git branch", silent = true })
+vim.keymap.set("n", "<leader>rn", "<cmd>RedmineNewIssue<CR>", { desc = "Redmine: create issue", silent = true })
+vim.keymap.set("n", "<leader>rf", "<cmd>RedmineRefresh<CR>", { desc = "Redmine: refresh current issue", silent = true })
+vim.keymap.set("n", "<leader>ro", "<cmd>RedmineOpenInBrowser<CR>", { desc = "Redmine: open issue in browser", silent = true })
+vim.keymap.set("n", "<leader>rd", "<cmd>RedmineDraft<CR>", { desc = "Redmine: open draft", silent = true })
+vim.keymap.set("n", "<leader>rD", "<cmd>RedmineSendDraft<CR>", { desc = "Redmine: send draft", silent = true })
+
+-- Watching and time
+vim.keymap.set("n", "<leader>rw", "<cmd>RedmineWatched<CR>", { desc = "Redmine: watched issues", silent = true })
+vim.keymap.set("n", "<leader>rW", "<cmd>RedmineWatch<CR>", { desc = "Redmine: watch current issue", silent = true })
+vim.keymap.set("n", "<leader>ru", "<cmd>RedmineUnwatch<CR>", { desc = "Redmine: unwatch current issue", silent = true })
+vim.keymap.set("n", "<leader>rL", "<cmd>RedmineLogTime<CR>", { desc = "Redmine: log time on current issue", silent = true })
+vim.keymap.set("n", "<leader>rT", "<cmd>RedmineSpentTime<CR>", { desc = "Redmine: spent time on current issue", silent = true })
+
+-- Diagnostics
+vim.keymap.set("n", "<leader>rl", "<cmd>RedmineLog<CR>", { desc = "Redmine: API log", silent = true })
+vim.keymap.set("n", "<leader>rB", "<cmd>RedmineDebug<CR>", { desc = "Redmine: toggle debug logging", silent = true })
+vim.keymap.set("n", "<leader>rC", "<cmd>RedmineCapabilities<CR>", { desc = "Redmine: API capabilities", silent = true })
 ```
 
-`setup()` takes precedence over environment variables. See
-`:help redmine-configuration` for the full option list, including issue/
-project picker columns and highlight groups.
+Every shortcut is `<leader>r` followed by one key, with no nested groups.
+Use `<leader>rb` to open the issue whose number appears in your current
+Git branch name. The comments only organize the example.
 
-Status/priority colors only render in the Telescope picker (`vim.ui.select`
-shows plain text). Override highlight groups like `RedmineStatusOpen` /
-`RedminePriorityHigh` directly to customize them.
+The mappings are optional; the plugin adds no global keybindings itself.
+With lazy.nvim, put these options in `opts` and the mappings in your own
+configuration. Other installation methods can use the block above in
+place of the empty `setup({})` call.
 
-For credentials as something other than a literal value (a password
-manager, the OS keychain, ...), see Credentials below.
+You can also set `url` and `api_key` in `setup()`; explicit options take
+precedence over environment variables. See `:help redmine-configuration`
+for all options, including picker columns and colors.
 
-### HTTP Basic auth (optional)
+## Usage
 
-Only if a proxy or web server in front of Redmine asks for a login. Set
-both, and they are sent along with the API key:
+Run `:Redmine` to open the main menu. You can browse projects, find your
+issues, search by subject or ID (`42`, `#42`), create issues, and manage
+saved searches. Lists show the most recently updated issues first.
 
-```sh
-REDMINE_USER=yourname
-REDMINE_PASSWORD=yourpassword
-```
+In Telescope pickers, `<CR>` selects, `-` goes back, and `q` closes.
+Issue lists also offer `w` to watch/unwatch and `s` to change sorting.
+Without Telescope, menus use `vim.ui.select` and prompts use `vim.ui.input`.
 
-The `setup()` options are `user` and `password`.
-
-## Credentials
-
-Every credential field (`url`, `api_key`, and the optional `user`,
-`password`) has a `_CMD`
-variant whose trimmed stdout is used instead of a literal value -- run once
-per session and cached in memory, never logged or written to disk:
-
-```sh
-REDMINE_URL_CMD=pass show redmine/url
-REDMINE_API_KEY_CMD=security find-generic-password -s redmine -w
-```
-
-The equivalent `setup()` options are `url_cmd`, `api_key_cmd`, `user_cmd`,
-and `password_cmd`. A literal value always takes precedence over its `_CMD`
-counterpart.
-
-For a secret-store CLI that's slow to start (e.g. `bw`), `REDMINE_CREDENTIALS_CMD`
-(or the `credentials_cmd` `setup()` option) runs one command printing a JSON
-object covering any of the four fields, invoked once per session no matter
-how many fields use it:
-
-```sh
-REDMINE_CREDENTIALS_CMD=bw get item Redmine | jq -c '{url: (.fields[]|select(.name=="url").value), user: .login.username, password: .login.password, api_key: (.fields[]|select(.name=="api_key").value)}'
-```
-
-It only fills in a field with no literal value and no field-specific `_cmd`.
-
-Credentials are never written to disk, logged, or passed on the
-command line. Local state is limited to drafts, minimal watch metadata,
-and saved search definitions.
-
-## Commands
-
-| Command                             | Description                                  |
-| ----------------------------------- | -------------------------------------------- |
-| `:Redmine`                          | Main menu                                    |
-| `:RedmineMyIssues`                  | Your open issues                             |
-| `:RedmineWatched`                   | Watched issues                               |
-| `:RedmineProject`                   | Browse projects                              |
-| `:RedmineProjectOpen`               | Open issues in a project                     |
-| `:RedmineKanban`                    | Open the project issue Kanban            |
-| `:RedmineSearch`                    | Search issues by subject or ID (`42`, `#42`) |
-| `:RedmineSavedSearches`             | Manage and run saved issue searches          |
-| `:RedmineRecent`                    | Recently updated issues                      |
-| `:RedmineAssignedTo`                | Issues assigned to another user               |
-| `:RedmineRefresh`                   | Refresh the current issue                    |
-| `:RedmineLogTime`                   | Log time on the current issue                |
-| `:RedmineSpentTime`                 | View the current issue's time entries        |
-| `:RedmineDraft`                     | Open a local draft                           |
-| `:RedmineSendDraft`                 | Send a draft                                 |
-| `:RedmineWatch` / `:RedmineUnwatch` | Watch or unwatch an issue                    |
-| `:RedmineNewIssue`                  | Create an issue                              |
-| `:RedmineFromBranch`                | Open issue from its number in the Git branch |
-| `:RedmineOpenInBrowser`             | Open an issue in the browser                 |
-| `:RedmineCapabilities`              | Show supported API operations                |
-| `:RedmineDebug`                     | Toggle API logging                           |
-| `:RedmineLog`                       | Show the API log                             |
-
-Issue lists are sorted by most recently updated by default.
-Use `s` in Telescope to sort them differently.
-
-`:RedmineAssignedTo` samples the 100 most-recently-updated issues to build
-its assignee list (Redmine's `/users.json` needs admin rights, so there's
-no direct lookup) -- someone whose only issues are older won't appear as a
-candidate.
-
-Open **Saved searches...** from `:Redmine` or run `:RedmineSavedSearches`.
-Save a project scope, status and assignee filters, optional subject text,
-sort order, and grouping under a name. You can reopen, edit, or delete
-the search. Searches are saved locally per Redmine server and fetch fresh
-issues each time you open them.
-
-## Project Kanban
-
-Choose **Kanban** from a project's menu or run `:RedmineKanban`. From an
-issue buffer the command opens that issue's project. Elsewhere it opens
-the project picker.
-
-Telescope shows **New**, **In Progress**, and **Closed** as three
-side-by-side issue lists. Closed workflows go in **Closed**. Other open
-statuses appear in **New**, with their original status shown on the row.
-Issue placement and order come from Redmine.
+In an issue buffer:
 
 | Key | Action |
 | --- | ------ |
-| `<Tab>` / `<S-Tab>` | Focus the next or previous column |
-| `i` | Filter the focused column |
-| `<CR>` | Open the selected Redmine issue |
-| `r` | Reload project issues from Redmine |
-| `q` | Close the view |
+| `n` / `d` / `S` | Create / open / send a local note draft |
+| `s` / `p` / `a` | Stage status / progress / assignee changes |
+| `D` | Stage a description change |
+| `W` or `:w` | Send staged changes |
+| `U` | Discard staged changes |
+| `e` | Edit the journal entry under the cursor |
+| `L` / `T` | Log time / browse time entries |
+| `<CR>` | Open the linked issue on a relationship row |
+| `w` / `r` / `o` | Watch or unwatch / refresh / open in browser |
+| `q` | Close |
 
-The preview shows the issue description, status, and assignee. Without
-Telescope, or in a small window, choose a status column to browse its issues.
+Staged changes stay local until you save; refreshing preserves them.
+Time entries ask for confirmation before sending. You can edit or delete
+your own entries from the spent-time picker.
 
-## Keymaps
+Choose **Kanban** from a project's menu, or run `:RedmineKanban`, for
+**New**, **In Progress**, and **Closed** columns. With Telescope, `<Tab>`
+switches columns, `i` filters, and `r` refreshes. Smaller windows and the
+native picker show one column at a time.
 
-### Pickers
+Use `:help redmine` for the full guide, `:help redmine-commands` for all
+commands, and `:help redmine-keymaps` for all buffer mappings.
 
-Applies to `:Redmine` and every other issue/project/menu picker.
+## Troubleshooting and privacy
 
-| Key    | Action                                         |
-| ------ | ---------------------------------------------- |
-| `<CR>` | Select / open                                  |
-| `w`    | Watch / unwatch                                |
-| `-`    | Go back                                        |
-| `s`    | Sort issue list                                |
-| `c`    | Show / hide closed projects or assigned issues |
-| `q`    | Close                                          |
+Start with `:checkhealth redmine` to check dependencies and configuration.
+It does not test the server connection or execute credential commands.
 
-`w`, `-`, `s`, and `c` are available in Telescope pickers.
+For API problems, enable `:RedmineDebug`, repeat the failing action, then
+open `:RedmineLog`. The log shows request paths, status codes, timing, and
+response previews. `C` clears it; `:RedmineDebug` toggles logging off again.
+Logging is off by default and stays in memory.
 
-### Issue buffer
-
-Opens when you select an issue from a picker, or via `:RedmineRefresh` /
-`:RedmineFromBranch`.
-
-| Key         | Action                   |
-| ----------- | ------------------------ |
-| `n`         | New draft                |
-| `d`         | Open draft               |
-| `S`         | Send draft               |
-| `L`         | Log time                 |
-| `T`         | Show spent time          |
-| `<CR>`      | Open the linked issue on a relationship row |
-| `e`         | Edit journal entry       |
-| `]j` / `[j` | Next / previous journal  |
-| `w`         | Watch / unwatch          |
-| `r`         | Refresh                  |
-| `o`         | Open in browser          |
-| `s`         | Stage status change      |
-| `p`         | Stage progress change    |
-| `P`         | Stage priority change    |
-| `a`         | Stage assignee change    |
-| `t`         | Stage tracker change     |
-| `c`         | Stage category change    |
-| `D`         | Stage description change |
-| `W`         | Send all staged changes  |
-| `U`         | Discard staged changes   |
-| `q`         | Close                    |
-
-Changes made with `s`, `p`, `P`, `a`, `t`, `c`, and `D` are staged locally.
-They are sent to Redmine together when you save with `:w`, `<C-s>`, or `W`.
-Refreshing keeps them; `U` discards them. If the issue also has a draft
-note, saving offers to send it along as the same journal entry.
-
-Press `L` or run `:RedmineLogTime` to choose a project activity, enter
-decimal hours, set the date (defaults to today), and add an optional
-comment. Confirm to send the time entry to Redmine. The prompts use your
-configured picker, and `-` goes back one step in Telescope's normal mode.
-
-The issue buffer shows **Spent time** when Redmine provides the total.
-It refreshes after you log, edit, or delete time. Press `T` or run
-`:RedmineSpentTime` to see individual entries, newest first. Select one
-of your entries to edit or delete it.
-
-Parent issues, subtasks, blockers, and other issue links appear in the
-Relationships section when available. Press `<CR>` on a row to open it.
-
-Journal entries use standard Vim folds: `za`, `zo`, `zc`, `zR`, `zM`.
-
-### Draft, journal-edit, and description-edit buffers
-
-Opened via `n`, `e`, `D` above, or `:RedmineDraft`.
-
-| Key     | Action                                     |
-| ------- | ------------------------------------------ |
-| `<C-s>` | Save                                       |
-| `S`     | Send draft                                 |
-| `q`     | Close (asks first if there's unsaved text) |
-
-Press `?` in any redmine.nvim buffer to show which-key hints when
-[which-key.nvim](https://github.com/folke/which-key.nvim) is installed.
-
-## Global keybindings (example)
-
-The plugin only registers buffer-local mappings and `:Redmine*` commands --
-never global keybindings on its own. For a `<leader>r`-prefixed shortcut to
-every command, add this to your own `init.lua`:
-
-```lua
-vim.keymap.set('n', '<leader>rr', '<cmd>Redmine<CR>', { desc = 'Redmine: main menu' })
-vim.keymap.set('n', '<leader>rm', '<cmd>RedmineMyIssues<CR>', { desc = 'Redmine: my open issues' })
-vim.keymap.set('n', '<leader>rw', '<cmd>RedmineWatched<CR>', { desc = 'Redmine: watched issues' })
-vim.keymap.set('n', '<leader>rp', '<cmd>RedmineProject<CR>', { desc = 'Redmine: project' })
-vim.keymap.set('n', '<leader>ro', '<cmd>RedmineProjectOpen<CR>', { desc = 'Redmine: project open issues' })
-vim.keymap.set('n', '<leader>rs', '<cmd>RedmineSearch<CR>', { desc = 'Redmine: search' })
-vim.keymap.set('n', '<leader>rc', '<cmd>RedmineRecent<CR>', { desc = 'Redmine: recently updated' })
-vim.keymap.set('n', '<leader>ra', '<cmd>RedmineAssignedTo<CR>', { desc = 'Redmine: assigned to another user' })
-vim.keymap.set('n', '<leader>rf', '<cmd>RedmineRefresh<CR>', { desc = 'Redmine: refresh issue' })
-vim.keymap.set('n', '<leader>rd', '<cmd>RedmineDraft<CR>', { desc = 'Redmine: open draft' })
-vim.keymap.set('n', '<leader>rD', '<cmd>RedmineSendDraft<CR>', { desc = 'Redmine: send draft' })
-vim.keymap.set('n', '<leader>rW', '<cmd>RedmineWatch<CR>', { desc = 'Redmine: watch issue' })
-vim.keymap.set('n', '<leader>rU', '<cmd>RedmineUnwatch<CR>', { desc = 'Redmine: unwatch issue' })
-vim.keymap.set('n', '<leader>ri', '<cmd>RedmineCapabilities<CR>', { desc = 'Redmine: capabilities' })
-vim.keymap.set('n', '<leader>rO', '<cmd>RedmineOpenInBrowser<CR>', { desc = 'Redmine: open in browser' })
-vim.keymap.set('n', '<leader>rn', '<cmd>RedmineNewIssue<CR>', { desc = 'Redmine: new issue' })
-vim.keymap.set('n', '<leader>rb', '<cmd>RedmineFromBranch<CR>', { desc = 'Redmine: open issue from branch name' })
-vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
-vim.keymap.set('n', '<leader>rB', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
-```
-
-`rf`/`rW`/`rU` (refresh/watch/unwatch) only do something when run from
-inside an issue buffer -- from anywhere else they warn instead of
-misfiring.
-
-## Debugging
-
-If issues fail to load:
-
-1. Run `:RedmineDebug`.
-2. Run `:RedmineLog`.
-3. Inspect the HTTP method, path, status, timing, and response preview.
-   In the log, `C` clears it and `q` closes it.
-4. Run `:RedmineDebug` again to stop logging.
-
-The log never contains credentials.
-
-For startup logging:
-
-```lua
-require("redmine").setup({ debug = true })
-```
+Authentication headers are excluded from the log, but response previews
+can contain private issue text or user information. Review logs before
+sharing them. Drafts, watch metadata, and saved search definitions are
+stored locally under Neovim's state directory (`:help redmine-credentials`).
 
 ## Development
 
-### Integration test environment
-
-`test/redmine/` contains a disposable Redmine + PostgreSQL test stack.
-See `test/redmine/README.md` for details.
-
-```sh
-./test/redmine/scripts/setup.sh
-./test/redmine/scripts/test-api.sh
-set -a; . test/redmine/.env.integration; set +a
-nvim --headless -u NONE --noplugin -l test/redmine/scripts/plugin-smoke.lua .
-```
-
-### Unit tests
-
-Requires [plenary.nvim](https://github.com/nvim-lua/plenary.nvim):
+Requires [plenary.nvim](https://github.com/nvim-lua/plenary.nvim) for tests,
+[luacheck](https://github.com/lunarmodules/luacheck) for lint, and
+[luacov](https://github.com/lunarmodules/luacov) for coverage:
 
 ```sh
 ./test/run_unit_tests.sh
-```
-
-### Lint
-
-Requires [luacheck](https://github.com/lunarmodules/luacheck):
-
-```sh
 luacheck lua plugin test/unit
-```
-
-### Coverage
-
-Requires [luacov](https://github.com/lunarmodules/luacov) (`luarocks install luacov`):
-
-```sh
 ./test/run_coverage.sh
 ```
 
-Prints a per-file summary and writes `luacov.report.html`.
-
-Tests, linting, and coverage run in CI on every push and PR.
+Coverage writes `luacov.report.html`. For the disposable Redmine test stack
+and integration checks, see [test/redmine/README.md](test/redmine/README.md).
+CI runs tests, lint, and coverage on pushes to `main` and pull requests.
 
 ## License
 

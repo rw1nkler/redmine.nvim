@@ -9,6 +9,7 @@ Installation ...................................... |redmine-installation|
 Configuration ..................................... |redmine-configuration|
 Credentials .......................................... |redmine-credentials|
 Commands ................................................ |redmine-commands|
+Project Kanban ........................................... |redmine-kanban|
 Keymaps .................................................. |redmine-keymaps|
 Global keybindings .............................. |redmine-global-keybindings|
 Debugging .............................................. |redmine-debugging|
@@ -69,8 +70,8 @@ Configuration                                        *redmine-configuration*
 
 Two settings are required: your Redmine URL and API key (My account ->
 API access key). Environment variables are enough to get started: >
-    REDMINE_URL=https://redmine.example.com
-    REDMINE_API_KEY=your-api-key
+    export REDMINE_URL='https://redmine.example.com'
+    export REDMINE_API_KEY='your-api-key'
 <
 Or configure directly in Lua: >lua
     require("redmine").setup({
@@ -131,8 +132,8 @@ HTTP Basic auth (optional)                              *redmine-basic-auth*
 
 Only if a proxy or web server in front of Redmine asks for a login. Set
 both, and they are sent along with the API key: >
-    REDMINE_USER=yourname
-    REDMINE_PASSWORD=yourpassword
+    export REDMINE_USER='yourname'
+    export REDMINE_PASSWORD='yourpassword'
 <
 The `setup()` options are `user` and `password`.
 
@@ -145,10 +146,10 @@ Credentials                                            *redmine-credentials*
 
 Every credential field (`url`, `api_key`, and the optional `user`,
 `password`) has a `_CMD`
-variant whose trimmed stdout is used instead of a literal value -- run once
-per session and cached in memory, never logged or written to disk: >
-    REDMINE_URL_CMD=pass show redmine/url
-    REDMINE_API_KEY_CMD=security find-generic-password -s redmine -w
+variant whose trimmed stdout is used instead of a literal value. Each
+command runs at most once per session and its output is cached in memory: >
+    export REDMINE_URL_CMD='pass show redmine/url'
+    export REDMINE_API_KEY_CMD='security find-generic-password -s redmine -w'
 <
 The equivalent `setup()` options are `url_cmd`, `api_key_cmd`, `user_cmd`,
 and `password_cmd`. A literal value always takes precedence over its `_CMD`
@@ -157,14 +158,28 @@ counterpart.
 For a secret-store CLI that's slow to start (e.g. `bw`), `REDMINE_CREDENTIALS_CMD`
 (or the `credentials_cmd` `setup()` option) runs one command printing a JSON
 object covering any of the four fields, invoked once per session no matter
-how many fields use it: >
-    REDMINE_CREDENTIALS_CMD=bw get item Redmine | jq -c '{url: (.fields[]|select(.name=="url").value), user: .login.username, password: .login.password, api_key: (.fields[]|select(.name=="api_key").value)}'
+how many fields use it. For example, in Lua: >lua
+    require("redmine").setup({
+      credentials_cmd = [[bw get item Redmine | jq -c '{
+        url: (.fields[]|select(.name=="url").value),
+        user: .login.username,
+        password: .login.password,
+        api_key: (.fields[]|select(.name=="api_key").value)
+      }']],
+    })
 <
 It only fills in a field with no literal value and no field-specific `_cmd`.
 
-Credentials are never written to disk, logged, or passed on the
-command line. Local state is limited to drafts, minimal watch metadata
-(issue id + last-seen `updated_on`), and saved search definitions.
+The HTTP client sends the API key and optional Basic auth credentials to
+curl through stdin, rather than command-line arguments. Use HTTPS for
+connections to your Redmine server. Failed credential commands appear in
+error messages, so keep secrets out of the command text.
+
+Local state is stored under stdpath('state')/redmine and contains drafts,
+minimal watch metadata (issue id + last-seen `updated_on`), and saved
+search definitions. The storage writer uses owner-only file permissions
+(0600) and directories (0700). Draft text and saved filters may be private.
+See |redmine-debugging| before sharing API logs.
 
 ==============================================================================
 Commands                                                  *redmine-commands*
@@ -343,32 +358,43 @@ which-key.nvim is installed.
 ==============================================================================
 Global keybindings                                *redmine-global-keybindings*
 
-The plugin only registers buffer-local mappings and `:Redmine*` commands --
-never global keybindings on its own. For a `<leader>r`-prefixed shortcut to
-every command, add this to your own `init.lua`: >lua
-    vim.keymap.set('n', '<leader>rr', '<cmd>Redmine<CR>', { desc = 'Redmine: main menu' })
-    vim.keymap.set('n', '<leader>rm', '<cmd>RedmineMyIssues<CR>', { desc = 'Redmine: my open issues' })
-    vim.keymap.set('n', '<leader>rw', '<cmd>RedmineWatched<CR>', { desc = 'Redmine: watched issues' })
-    vim.keymap.set('n', '<leader>rp', '<cmd>RedmineProject<CR>', { desc = 'Redmine: project' })
-    vim.keymap.set('n', '<leader>ro', '<cmd>RedmineProjectOpen<CR>', { desc = 'Redmine: project open issues' })
-    vim.keymap.set('n', '<leader>rs', '<cmd>RedmineSearch<CR>', { desc = 'Redmine: search' })
-    vim.keymap.set('n', '<leader>rc', '<cmd>RedmineRecent<CR>', { desc = 'Redmine: recently updated' })
-    vim.keymap.set('n', '<leader>ra', '<cmd>RedmineAssignedTo<CR>', { desc = 'Redmine: assigned to another user' })
-    vim.keymap.set('n', '<leader>rf', '<cmd>RedmineRefresh<CR>', { desc = 'Redmine: refresh issue' })
-    vim.keymap.set('n', '<leader>rd', '<cmd>RedmineDraft<CR>', { desc = 'Redmine: open draft' })
-    vim.keymap.set('n', '<leader>rD', '<cmd>RedmineSendDraft<CR>', { desc = 'Redmine: send draft' })
-    vim.keymap.set('n', '<leader>rW', '<cmd>RedmineWatch<CR>', { desc = 'Redmine: watch issue' })
-    vim.keymap.set('n', '<leader>rU', '<cmd>RedmineUnwatch<CR>', { desc = 'Redmine: unwatch issue' })
-    vim.keymap.set('n', '<leader>ri', '<cmd>RedmineCapabilities<CR>', { desc = 'Redmine: capabilities' })
-    vim.keymap.set('n', '<leader>rO', '<cmd>RedmineOpenInBrowser<CR>', { desc = 'Redmine: open in browser' })
-    vim.keymap.set('n', '<leader>rn', '<cmd>RedmineNewIssue<CR>', { desc = 'Redmine: new issue' })
-    vim.keymap.set('n', '<leader>rb', '<cmd>RedmineFromBranch<CR>', { desc = 'Redmine: open issue from branch name' })
-    vim.keymap.set('n', '<leader>rl', '<cmd>RedmineLog<CR>', { desc = 'Redmine: API log' })
-    vim.keymap.set('n', '<leader>rB', '<cmd>RedmineDebug<CR>', { desc = 'Redmine: toggle debug logging' })
+The plugin adds no global keybindings. For a flat shortcut to every
+command, add this to your own init.lua. Each mapping is <leader>r followed
+by one key; the comments only organize the example: >lua
+    -- Browse and search
+    vim.keymap.set("n", "<leader>rr", "<cmd>Redmine<CR>", { desc = "Redmine: main menu", silent = true })
+    vim.keymap.set("n", "<leader>rm", "<cmd>RedmineMyIssues<CR>", { desc = "Redmine: my open issues", silent = true })
+    vim.keymap.set("n", "<leader>rs", "<cmd>RedmineSearch<CR>", { desc = "Redmine: search", silent = true })
+    vim.keymap.set("n", "<leader>rS", "<cmd>RedmineSavedSearches<CR>", { desc = "Redmine: saved searches", silent = true })
+    vim.keymap.set("n", "<leader>rc", "<cmd>RedmineRecent<CR>", { desc = "Redmine: recently updated", silent = true })
+    vim.keymap.set("n", "<leader>ra", "<cmd>RedmineAssignedTo<CR>", { desc = "Redmine: issues by assignee", silent = true })
+    vim.keymap.set("n", "<leader>rp", "<cmd>RedmineProject<CR>", { desc = "Redmine: browse projects", silent = true })
+    vim.keymap.set("n", "<leader>ri", "<cmd>RedmineProjectOpen<CR>", { desc = "Redmine: open project issues", silent = true })
+    vim.keymap.set("n", "<leader>rk", "<cmd>RedmineKanban<CR>", { desc = "Redmine: project Kanban", silent = true })
+
+    -- Current issue and drafts
+    vim.keymap.set("n", "<leader>rb", "<cmd>RedmineFromBranch<CR>", { desc = "Redmine: open issue from Git branch", silent = true })
+    vim.keymap.set("n", "<leader>rn", "<cmd>RedmineNewIssue<CR>", { desc = "Redmine: create issue", silent = true })
+    vim.keymap.set("n", "<leader>rf", "<cmd>RedmineRefresh<CR>", { desc = "Redmine: refresh current issue", silent = true })
+    vim.keymap.set("n", "<leader>ro", "<cmd>RedmineOpenInBrowser<CR>", { desc = "Redmine: open issue in browser", silent = true })
+    vim.keymap.set("n", "<leader>rd", "<cmd>RedmineDraft<CR>", { desc = "Redmine: open draft", silent = true })
+    vim.keymap.set("n", "<leader>rD", "<cmd>RedmineSendDraft<CR>", { desc = "Redmine: send draft", silent = true })
+
+    -- Watching and time
+    vim.keymap.set("n", "<leader>rw", "<cmd>RedmineWatched<CR>", { desc = "Redmine: watched issues", silent = true })
+    vim.keymap.set("n", "<leader>rW", "<cmd>RedmineWatch<CR>", { desc = "Redmine: watch current issue", silent = true })
+    vim.keymap.set("n", "<leader>ru", "<cmd>RedmineUnwatch<CR>", { desc = "Redmine: unwatch current issue", silent = true })
+    vim.keymap.set("n", "<leader>rL", "<cmd>RedmineLogTime<CR>", { desc = "Redmine: log time on current issue", silent = true })
+    vim.keymap.set("n", "<leader>rT", "<cmd>RedmineSpentTime<CR>", { desc = "Redmine: spent time on current issue", silent = true })
+
+    -- Diagnostics
+    vim.keymap.set("n", "<leader>rl", "<cmd>RedmineLog<CR>", { desc = "Redmine: API log", silent = true })
+    vim.keymap.set("n", "<leader>rB", "<cmd>RedmineDebug<CR>", { desc = "Redmine: toggle debug logging", silent = true })
+    vim.keymap.set("n", "<leader>rC", "<cmd>RedmineCapabilities<CR>", { desc = "Redmine: API capabilities", silent = true })
 <
-`rf`/`rW`/`rU` (refresh/watch/unwatch) only do something when run from
-inside an issue buffer -- from anywhere else they warn instead of
-misfiring.
+<leader>rb opens the issue whose number appears in the current Git branch
+name. Refresh, draft, watch/unwatch, and time commands require an issue
+buffer; use its own short mappings when you are already there.
 
 ==============================================================================
 Debugging                                                *redmine-debugging*
@@ -381,7 +407,9 @@ If issues fail to load:
    In the log, `C` clears it and `q` closes it.
 4. Run |:RedmineDebug| again to stop logging.
 
-The log never contains credentials.
+Logging is off by default and stays in memory. Authentication headers are
+excluded, but response previews can contain private issue text or user
+information; they are not redacted. Review logs before sharing them.
 
 For startup logging: >lua
     require("redmine").setup({ debug = true })
@@ -417,7 +445,7 @@ Requires luacov (https://github.com/lunarmodules/luacov)
 <
 Prints a per-file summary and writes `luacov.report.html`.
 
-Tests, linting, and coverage run in CI on every push and PR.
+Tests, linting, and coverage run in CI on pushes to main and pull requests.
 
 ==============================================================================
 Health check                                                *redmine-health*
